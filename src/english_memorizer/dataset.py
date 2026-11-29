@@ -6,6 +6,7 @@ import hashlib
 import io
 import json
 import os
+import ssl
 import unicodedata
 from collections import defaultdict
 from contextlib import contextmanager
@@ -50,16 +51,53 @@ def load(path):
     return json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=unique_object)
 
 
-def atomic_text(path, content):
+def atomic_bytes(path, content):
     path.parent.mkdir(parents=True, exist_ok=True)
-    with NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent, delete=False) as out:
+    with NamedTemporaryFile(mode="wb", dir=path.parent, prefix=".tmp-", delete=False) as out:
         temporary = Path(out.name)
         try:
             out.write(content)
+            out.flush()
+            os.fsync(out.fileno())
             out.close()
             os.replace(temporary, path)
         finally:
             temporary.unlink(missing_ok=True)
+
+
+def atomic_text(path, content):
+    atomic_bytes(path, content.encode("utf-8"))
+
+
+def https_context():
+    """Verified TLS context that also works with python.org builds on macOS.
+
+    Those builds ship without a CA bundle until "Install Certificates.command"
+    is run. When Python has no usable default bundle, fall back to the system
+    bundle macOS (and most Linux distributions) provide. Verification stays on.
+    """
+    context = ssl.create_default_context()
+    paths = ssl.get_default_verify_paths()
+    if os.environ.get("SSL_CERT_FILE") or os.environ.get("SSL_CERT_DIR"):
+        return context
+    if paths.cafile and os.path.isfile(paths.cafile):
+        return context
+    if paths.capath and os.path.isdir(paths.capath) and any(os.scandir(paths.capath)):
+        return context
+    for bundle in ("/etc/ssl/cert.pem", "/etc/ssl/certs/ca-certificates.crt"):
+        if os.path.isfile(bundle):
+            context.load_verify_locations(cafile=bundle)
+            break
+    return context
+
+
+def network_error(exc):
+    """Readable reason for a failed download, with the macOS certificate fix."""
+    reason = getattr(exc, "reason", exc)
+    if isinstance(reason, ssl.SSLCertVerificationError):
+        return ("TLS certificate verification failed. With the python.org installer on macOS, run "
+                "'/Applications/Python 3.x/Install Certificates.command' or set SSL_CERT_FILE")
+    return type(exc).__name__
 
 
 def bucket(word):
@@ -80,10 +118,18 @@ def write_shard(path, words):
     atomic_text(path, "{\n" + ",\n".join(lines) + "\n}\n")
 
 
-def shards(directory):
+def shard_paths(directory, suffix):
+    # Skip hidden files: macOS Finder writes .DS_Store, and copies made with
+    # macOS tar/zip or onto non-APFS volumes add AppleDouble "._a.json" files.
+    return [path for path in sorted(directory.glob("*" + suffix)) if not path.name.startswith(".")]
+
+
+def merge_shards(items):
     result = {}
-    for path in sorted(directory.glob("*.json")):
-        for word, record in load(path).items():
+    for path, words in items:
+        if not isinstance(words, dict):
+            raise ValueError(f"Expected a JSON object in {path}")
+        for word, record in words.items():
             if not word or word != key(word) or path.stem != bucket(word) or word in result:
                 raise ValueError(f"Invalid or duplicate word {word!r} in {path}")
             if not isinstance(record, dict):
@@ -92,14 +138,22 @@ def shards(directory):
     return result
 
 
+def shards(directory):
+    return merge_shards((path, load(path)) for path in shard_paths(directory, ".json"))
+
+
 def read_sources(source_dir):
     words = {}
     evidence = defaultdict(dict)
     manifest = {}
     for source, upstream in SOURCES.items():
         if source_dir is None:
-            with urlopen(UPSTREAM + quote(upstream), timeout=35) as response:
-                raw = response.read()
+            try:
+                with urlopen(UPSTREAM + quote(upstream), timeout=35, context=https_context()) as response:
+                    raw = response.read()
+            except (OSError, ValueError) as exc:
+                raise ValueError(f"Download of {source} failed ({network_error(exc)}). "
+                                 "Use seed --from-dir with downloaded CSV files.") from None
         else:
             raw = (source_dir / Path(upstream).name).read_bytes()
 

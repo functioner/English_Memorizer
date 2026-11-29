@@ -9,7 +9,7 @@ from contextlib import closing, nullcontext
 from pathlib import Path
 from zoneinfo import ZoneInfoNotFoundError
 
-from . import providers, store
+from . import providers, secure, store
 from .dataset import DATA, ROOT, key, load, seed, shards, write_lock
 from .schedule import RATINGS
 
@@ -52,6 +52,11 @@ def parser():
     cmd = commands.add_parser("curate", help="apply word-keyed JSON sense decisions")
     cmd.add_argument("file", type=Path)
     commands.add_parser("pronunciations", help="write IPA and audio URLs from cached Oxford data")
+
+    cmd = commands.add_parser("mw-encrypt", help="encrypt plaintext Merriam-Webster data or re-encrypt it "
+                              "after changing keys")
+    cmd.add_argument("--from-keys", type=Path, metavar="FILE",
+                     help="JSON key file with the previous Merriam-Webster keys")
 
     cmd = commands.add_parser("audit", help="count unfinished or unavailable enrichment")
     cmd.add_argument("--sample", type=at_least(0), default=10)
@@ -107,6 +112,9 @@ def enrichment(args):
     words, selected = checked_words(args.data, requested)
     cache = args.data / "local" / "responses.sqlite3"
     guard = nullcontext() if args.command == "candidates" else write_lock(args.data)
+    needs_keys = args.command in ("candidates", "curate") or (
+        args.command == "fetch" and args.provider in providers.MW_PROVIDERS)
+    keys = secure.load_keys(required=True) if needs_keys else None
     with guard, closing(providers.connect_cache(cache)) as db:
         if args.command == "fetch":
             if args.query is not None and len(args.word or []) != 1:
@@ -114,7 +122,7 @@ def enrichment(args):
             is_mw = args.provider in ("collegiate", "thesaurus")
             daily = args.daily_limit if args.daily_limit is not None else (1000 if is_mw else 100)
             return providers.fetch(db, args.provider, selected, args.limit, daily,
-                                   args.query, args.refresh or args.query is not None)
+                                   args.query, args.refresh or args.query is not None, keys)
         if args.command == "candidates":
             if args.pending and args.words:
                 raise ValueError("Choose either explicit words or --pending")
@@ -125,15 +133,15 @@ def enrichment(args):
                     "SELECT word FROM response WHERE provider = ?", (provider,)
                 )} for provider in ("collegiate", "thesaurus")}
                 selected = [
-                    word for word, record in store.snapshot(args.data)
+                    word for word, record in store.snapshot(args.data, keys=keys)
                     if word in fetched["collegiate"] and (
                         record["pending_source_rows"] or
                         (word in fetched["thesaurus"] and not record.get("thesaurus_reviewed"))
                     )
                 ][:args.pending]
-            return [providers.candidates(db, args.data, word, words[word]) for word in selected]
+            return [providers.candidates(db, args.data, word, words[word], keys) for word in selected]
         if args.command == "curate":
-            return {"words_written": providers.curate(db, args.data, words, load(args.file))}
+            return {"words_written": providers.curate(db, args.data, words, load(args.file), keys)}
         return {"words_written": providers.save_pronunciations(db, args.data, selected)}
 
 
@@ -178,14 +186,24 @@ def execute(args):
         with write_lock(args.data):
             return seed(args.data, args.from_dir)
     if command == "audit":
-        return store.audit(args.data, args.sample)
+        return store.audit(args.data, args.sample, secure.load_keys())
+    if command == "mw-encrypt":
+        keys = secure.load_keys(required=True)
+        old = secure.load_keys(path=args.from_keys) if args.from_keys else None
+        with write_lock(args.data), closing(
+                providers.connect_cache(args.data / "local" / "responses.sqlite3")) as db:
+            return providers.mw_encrypt(db, args.data, keys, old)
     if command in ("fetch", "candidates", "curate", "pronunciations"):
         return enrichment(args)
     if command != "build" and not args.db.is_file():
         raise ValueError("Build the SQLite database first.")
     with closing(store.connect(args.db)) as db:
         if command == "build":
-            return store.build(db, args.data, args.source_fallback)
+            result = store.build(db, args.data, args.source_fallback, secure.load_keys())
+            if result["merriam_webster"].startswith("locked"):
+                print("Warning: encrypted Merriam-Webster entries were skipped because the keys "
+                      "are not configured.", file=sys.stderr)
+            return result
         if command == "stats":
             return store.stats(db, args.tz)
         if command == "next":

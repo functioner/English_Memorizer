@@ -13,13 +13,13 @@ The [GRE-CN repository](https://github.com/LER0ever/GRE-CN) provides the three p
 
 The importer reads logical CSV rows, so a quoted multiline cell stays in the same record. It skips six empty GRE 3000 rows and the Zhang title/header. In Magoosh rows 935 and 941, example sentences occupy the headword column. The corresponding definition and example identify the headwords as `ingratiate` and `exonerate`. Both already occur elsewhere in the union. Source references still point to the original rows. Keys use Unicode normalization, case folding and collapsed whitespace. Original capitalizations, accents, phrase boundaries, and all row references are preserved.
 
-`./memo seed` checks the existing union and manifest before writing evidence under `data/English/local/evidence/`. The tracked shards hold keys, spellings, row references, lists for enriched fields, and the portable comment. The private `local/curated/` and `local/pronunciations/` shards hold licensed text and audio URLs. Copy those shards to any instance authorized to use them before building its SQLite database.
+`./memo seed` checks the existing union and manifest before writing evidence under `data/English/local/evidence/`. The tracked shards hold keys, spellings, row references, lists for enriched fields, and the portable comment. The curated Merriam-Webster entries are in `data/English/merriam-webster/*.enc`, encrypted with your Merriam-Webster keys (see below). They can be committed and pulled onto any of your machines that has the same keys. The private `local/pronunciations/` shards hold Oxford IPA and audio URLs. Copy them to any instance authorized to use them before building its SQLite database.
 
 ## Daily dictionary batches
 
 Merriam-Webster requires written approval for automated queries. Confirm the applicable storage and use rights for the collection workflow with the provider. Its published non-commercial quota is 1,000 queries per reference work per day, with up to two reference works. This tool uses the Collegiate Dictionary and Collegiate Thesaurus. [Merriam-Webster API terms](https://dictionaryapi.com/info/terms-of-service)
 
-With the applicable permissions, set `MW_DICTIONARY_KEY` and `MW_THESAURUS_KEY` in the shell environment, then run batches manually.
+With the applicable permissions, copy `config/merriam-webster.example.json` to `config/merriam-webster.json` (ignored by Git) and enter both keys. The environment variables `MW_DICTIONARY_KEY` and `MW_THESAURUS_KEY` take precedence over the file. Then run batches manually.
 
 ```sh
 ./memo fetch collegiate --limit 200
@@ -27,7 +27,13 @@ With the applicable permissions, set `MW_DICTIONARY_KEY` and `MW_THESAURUS_KEY` 
 ./memo candidates --pending 20
 ```
 
-The private response cache saves each completed request. The next invocation skips cached lookups, including spelling suggestions and actual misses. The rolling 24-hour cap defaults to 1,000 attempts per Merriam-Webster work, counts failed attempts, and uses the same database across runs. Set `--daily-limit` to match your agreement and other usage. A transport error or rate limit ends the current batch. To retry an existing word or supply a documented variant, use `--word WORD --refresh` or `--word WORD --query PROVIDER_SPELLING`. Check the provider spelling and its actual senses before accepting an alternate lookup.
+The private response cache (`local/responses.sqlite3`) saves each completed request. The next invocation skips cached lookups, including spelling suggestions and actual misses. The rolling 24-hour cap defaults to 1,000 attempts per Merriam-Webster work, counts failed attempts, and uses the same database across runs. Set `--daily-limit` to match your agreement and other usage. A transport error or rate limit ends the current batch. To retry an existing word or supply a documented variant, use `--word WORD --refresh` or `--word WORD --query PROVIDER_SPELLING`. Check the provider spelling and its actual senses before accepting an alternate lookup.
+
+### Encrypted storage
+
+Merriam-Webster response bodies and curated entries are encrypted at rest. The data key is derived with HKDF-SHA256 from both API keys. Each record is compressed, encrypted with an HMAC-SHA256 counter-mode keystream under a random nonce, and authenticated with HMAC-SHA256 (encrypt-then-MAC). The tag also covers the record's location (provider and word, or shard letter), so records cannot be swapped between locations undetected. All of this uses only the Python standard library. Both keys are needed for every Merriam-Webster command and to include the entries in `build` or `audit`. Without them, `build` and `audit` report `"merriam_webster": "locked: …"`.
+
+`./memo mw-encrypt` encrypts plaintext data left by earlier versions: `TEXT` bodies in the response cache and `local/curated/*.json` shards. It deletes those shards after encrypting them. After replacing a key, run `./memo mw-encrypt --from-keys OLD_KEYS.json` with the previous keys in the example file's format. Data encrypted under lost keys cannot be recovered. Fetching again is the only way to rebuild it.
 
 ## Curate meanings and relationships
 

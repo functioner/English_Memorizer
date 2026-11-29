@@ -10,9 +10,11 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import quote, urlencode
 from urllib.request import Request, urlopen
 
-from .dataset import bucket, dump, key, load, write_shard
+from . import secure
+from .dataset import bucket, dump, https_context, key, load, network_error, write_shard
 
 PROVIDERS = ("collegiate", "thesaurus", "en-gb", "en-us")
+MW_PROVIDERS = ("collegiate", "thesaurus")
 RELATIONS = {
     "syn_list": "synonym", "ant_list": "antonym", "rel_list": "related",
     "near_list": "near_antonym", "phrase_list": "idiomatic_phrase",
@@ -35,13 +37,12 @@ def connect_cache(path):
     return db
 
 
-def request_settings(provider):
-    if provider in ("collegiate", "thesaurus"):
-        name = "MW_" + ("DICTIONARY" if provider == "collegiate" else "THESAURUS") + "_KEY"
-        if not os.environ.get(name):
-            raise ValueError(f"Set {name} for {provider}")
+def request_settings(provider, keys=None):
+    if provider in MW_PROVIDERS:
+        if keys is None:
+            raise ValueError("Merriam-Webster keys are required")
         base = f"https://www.dictionaryapi.com/api/v3/references/{provider}/json/"
-        return base, {"key": os.environ[name]}, {}
+        return base, {"key": keys.key_for(provider)}, {}
     if not all(os.environ.get(name) for name in ("OXFORD_APP_ID", "OXFORD_APP_KEY")):
         raise ValueError("Set OXFORD_APP_ID and OXFORD_APP_KEY")
     return f"https://od-api.oxforddictionaries.com/api/v2/words/{provider}", {}, {
@@ -63,10 +64,27 @@ def reserve(db, provider, daily_limit):
     return True
 
 
-def fetch(db, provider, words, limit, daily_limit, query=None, refresh=False):
+def response_context(provider, word):
+    return f"response/{provider}/{word}".encode()
+
+
+def save_response(db, provider, word, lookup, body, keys=None):
+    """Cache a response; Merriam-Webster bodies are encrypted with the MW keys."""
+    text = dump(body)
+    if provider in MW_PROVIDERS:
+        if keys is None:
+            raise ValueError("Merriam-Webster keys are required")
+        stored = secure.encrypt(keys, text.encode("utf-8"), response_context(provider, word))
+    else:
+        stored = text
+    with db:
+        db.execute("INSERT OR REPLACE INTO response VALUES (?, ?, ?, ?)", (provider, word, lookup, stored))
+
+
+def fetch(db, provider, words, limit, daily_limit, query=None, refresh=False, keys=None):
     if query is not None and len(words) != 1:
         raise ValueError("--query requires exactly one --word")
-    base, params, auth = request_settings(provider)
+    base, params, auth = request_settings(provider, keys)
     report = {"provider": provider, "attempted": 0, "saved": 0, "missing": 0}
     for word in words:
         if not refresh and db.execute(
@@ -85,7 +103,8 @@ def fetch(db, provider, words, limit, daily_limit, query=None, refresh=False):
         else:
             url = base + quote(lookup, safe="") + "?" + urlencode(params)
         try:
-            with urlopen(Request(url, headers={"Accept": "application/json", **auth}), timeout=30) as r:
+            with urlopen(Request(url, headers={"Accept": "application/json", **auth}), timeout=30,
+                         context=https_context()) as r:
                 body = json.load(r)
             if provider.startswith("en-"):
                 if not isinstance(body, dict) or not isinstance(body.get("results"), list):
@@ -98,11 +117,9 @@ def fetch(db, provider, words, limit, daily_limit, query=None, refresh=False):
             else:
                 raise ValueError(f"{provider} HTTP {exc.code} for {word!r}. Saved work can be resumed.") from None
         except (URLError, TimeoutError, ValueError) as exc:
-            raise ValueError(f"{provider} request failed for {word!r} ({type(exc).__name__}). "
+            raise ValueError(f"{provider} request failed for {word!r} ({network_error(exc)}). "
                              "Saved work can be resumed.") from None
-        with db:
-            db.execute("INSERT OR REPLACE INTO response VALUES (?, ?, ?, ?)",
-                       (provider, word, lookup, dump(body)))
+        save_response(db, provider, word, lookup, body, keys)
         report["saved"] += 1
         if not (body["results"] if isinstance(body, dict)
                 else any(isinstance(item, dict) for item in body)):
@@ -110,10 +127,20 @@ def fetch(db, provider, words, limit, daily_limit, query=None, refresh=False):
     return report
 
 
-def response_for(db, provider, word):
+def decode_body(provider, word, stored, keys=None):
+    if secure.is_encrypted(stored):
+        if keys is None:
+            raise ValueError("Merriam-Webster keys are required to read cached responses")
+        stored = secure.decrypt(keys, stored, response_context(provider, word))
+    elif provider in MW_PROVIDERS:
+        raise ValueError("Plaintext Merriam-Webster responses found. Run `./memo mw-encrypt`.")
+    return json.loads(stored)
+
+
+def response_for(db, provider, word, keys=None):
     row = db.execute("SELECT query, body FROM response WHERE provider = ? AND word = ?",
                      (provider, word)).fetchone()
-    return (row["query"], json.loads(row["body"])) if row else (word, None)
+    return (row["query"], decode_body(provider, word, row["body"], keys)) if row else (word, None)
 
 
 def nodes(obj):
@@ -243,20 +270,22 @@ def source_refs(record):
     return {f"{name}:{row}" for name, rows in record["sources"].items() for row in rows}
 
 
-def candidates(db, data, word, record):
+def candidates(db, data, word, record, keys):
     evidence_path = data / "local" / "evidence" / f"{bucket(word)}.json"
     evidence = load(evidence_path).get(word, {}) if evidence_path.exists() else {}
     result = {"word": word, "source_rows": sorted(source_refs(record)), "evidence": evidence}
-    for provider in ("collegiate", "thesaurus"):
-        lookup, body = response_for(db, provider, word)
+    for provider in MW_PROVIDERS:
+        lookup, body = response_for(db, provider, word, keys)
         result[provider] = {
             "lookup": lookup, "fetched": body is not None,
             "senses": mw_candidates(body, lookup),
             "suggestions": [item for item in body or [] if isinstance(item, str)],
         }
-    path = data / "local" / "curated" / f"{bucket(word)}.json"
-    if path.exists():
-        result["previous_decision"] = load(path).get(word, {}).get("decision")
+    if secure.legacy_shards(data):
+        raise ValueError("Plaintext Merriam-Webster data found in local/curated. Run `./memo mw-encrypt`.")
+    previous = secure.read_mw_shard(data, bucket(word), keys).get(word)
+    if previous:
+        result["previous_decision"] = previous.get("decision")
     return result
 
 
@@ -280,15 +309,14 @@ def save_pronunciations(db, data, words):
     return sum(map(len, groups.values()))
 
 
-def curate(db, data, words, decisions):
-    directory = data / "local" / "curated"
+def curate(db, data, words, decisions, keys):
     groups = {}
     for word, decision in decisions.items():
         if word not in words:
             raise ValueError(f"Unknown headword {word!r}")
         if not isinstance(decision, dict) or set(decision) - {"rows", "thesaurus", "unmatched"}:
             raise ValueError(f"{word}: expected rows, thesaurus and optional unmatched mappings")
-        available = candidates(db, data, word, words[word])
+        available = candidates(db, data, word, words[word], keys)
         dictionary = available["collegiate"]["senses"]
         thesaurus = available["thesaurus"]["senses"]
         rows = decision.get("rows", {})
@@ -321,13 +349,60 @@ def curate(db, data, words, decisions):
             )
         letter = bucket(word)
         if letter not in groups:
-            path = directory / f"{letter}.json"
-            groups[letter] = load(path) if path.exists() else {}
+            groups[letter] = secure.read_mw_shard(data, letter, keys)
         groups[letter][word] = {
             "meanings": meanings, "relations": relations, "unmatched": gaps,
             "thesaurus_reviewed": "thesaurus" in decision and available["thesaurus"]["fetched"],
             "decision": decision,
         }
     for letter, group in groups.items():
-        write_shard(directory / f"{letter}.json", group)
+        secure.write_mw_shard(data, letter, group, keys)
     return len(decisions)
+
+
+def mw_encrypt(db, data, keys, old_keys=None):
+    """Encrypt legacy plaintext MW data and re-encrypt data made with old keys."""
+    current = secure.key_id(keys)
+    report = {"responses": 0, "shards": 0, "legacy_shards": 0}
+
+    def readable(blob, context):
+        if secure.blob_key_id(blob) == current:
+            return None
+        if old_keys is None or secure.blob_key_id(blob) != secure.key_id(old_keys):
+            raise ValueError("Data encrypted with other keys. Pass --from-keys with the keys that made it.")
+        return secure.decrypt(old_keys, blob, context)
+
+    with db:
+        db.execute("BEGIN IMMEDIATE")
+        rows = db.execute("SELECT provider, word, body FROM response WHERE provider IN (?, ?)",
+                          MW_PROVIDERS).fetchall()
+        for row in rows:
+            context = response_context(row["provider"], row["word"])
+            if secure.is_encrypted(row["body"]):
+                plain = readable(row["body"], context)
+                if plain is None:
+                    continue
+            else:
+                body = row["body"]
+                plain = body.encode("utf-8") if isinstance(body, str) else bytes(body)
+                json.loads(plain)
+            db.execute("UPDATE response SET body = ? WHERE provider = ? AND word = ?",
+                       (secure.encrypt(keys, plain, context), row["provider"], row["word"]))
+            report["responses"] += 1
+
+    for path in secure.shard_paths(secure.mw_dir(data), secure.SUFFIX):
+        blob = path.read_bytes()
+        plain = readable(blob, secure.shard_context(path.stem))
+        if plain is not None:
+            secure.write_mw_shard(data, path.stem, json.loads(plain), keys)
+            report["shards"] += 1
+
+    for path in secure.legacy_shards(data):
+        legacy = load(path)
+        merged = secure.read_mw_shard(data, path.stem, keys)
+        if clash := sorted(merged.keys() & legacy.keys()):
+            raise ValueError(f"{path}: words already in encrypted data: {', '.join(clash[:5])}")
+        secure.write_mw_shard(data, path.stem, {**merged, **legacy}, keys)
+        path.unlink()
+        report["legacy_shards"] += 1
+    return report

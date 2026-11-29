@@ -9,6 +9,7 @@ from collections import defaultdict
 from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
 
+from . import secure
 from .dataset import bucket, dump, key, load, shards, write_shard
 from .providers import source_refs
 from .schedule import next_review
@@ -54,11 +55,17 @@ def connect(path):
     return db
 
 
-def snapshot(data, fallback=False):
+def mw_status(data, keys):
+    if not secure.has_encrypted_data(data):
+        return "none"
+    return "decrypted" if keys is not None else "locked: Merriam-Webster keys not configured"
+
+
+def snapshot(data, fallback=False, keys=None):
     base = shards(data / "words")
     if not base:
         raise ValueError("No word shards. Run seed first.")
-    curated = shards(data / "local" / "curated")
+    curated = secure.mw_shards(data, keys)
     pronunciation = shards(data / "local" / "pronunciations")
     evidence = shards(data / "local" / "evidence") if fallback else {}
     if fallback and evidence.keys() != base.keys():
@@ -85,13 +92,13 @@ def snapshot(data, fallback=False):
         yield word, record
 
 
-def audit(data, limit):
+def audit(data, limit, keys=None):
     results = {name: {"words": 0, "sample": []} for name in (
         "pending_meanings", "unmatched_meanings", "thesaurus_pending", "missing_british_ipa",
         "missing_american_ipa", "ipa_without_audio",
     )}
     count = 0
-    for word, record in snapshot(data):
+    for word, record in snapshot(data, keys=keys):
         count += 1
         prons = record["pronunciations"]
         problems = {
@@ -107,7 +114,7 @@ def audit(data, limit):
                 results[name]["words"] += 1
                 if len(results[name]["sample"]) < limit:
                     results[name]["sample"].append(word)
-    return {"words": count, **results}
+    return {"words": count, "merriam_webster": mw_status(data, keys), **results}
 
 
 def record_note(db, word, text, version, author, reason):
@@ -116,13 +123,13 @@ def record_note(db, word, text, version, author, reason):
                (word, version, int(time.time()), author, reason, text))
 
 
-def build(db, data, fallback=False):
+def build(db, data, fallback=False, keys=None):
     count = ready_count = 0
     with db:
         db.execute("BEGIN IMMEDIATE")
         db.execute("DELETE FROM words")
         db.execute("DELETE FROM edge")
-        for word, record in snapshot(data, fallback):
+        for word, record in snapshot(data, fallback, keys):
             ready = bool(record["meanings"] or record.get("source_glosses"))
             priority = hashlib.sha256(word.encode()).hexdigest()
             db.execute("INSERT INTO words VALUES (?, ?, ?, ?)", (word, dump(record), ready, priority))
@@ -147,7 +154,7 @@ def build(db, data, fallback=False):
             count += 1
             ready_count += ready
         db.execute("DELETE FROM pending WHERE word NOT IN (SELECT word FROM words)")
-    return {"words": count, "studyable": ready_count}
+    return {"words": count, "studyable": ready_count, "merriam_webster": mw_status(data, keys)}
 
 
 def lookup(db, word):
