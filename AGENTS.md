@@ -1,22 +1,27 @@
 # English Memorizer
 
-## Git commits
+## Collaborative Git workflow
 
-ChatGPT and Codex may create local Git commits for completed changes they make
-in this repository. Review the diff, run the relevant checks, and stage only
-files that belong to the task. Keep commits focused and report their hashes.
-Keep credentials and ignored local data out of commits. Push or rewrite
-history only when the learner explicitly requests it.
+The learner (`functioner`) and ChatGPT/Codex collaborate on changes in this
+repository. Either collaborator may edit the files. Codex may create local
+commits for completed work. Review the diff, preserve each collaborator’s work,
+run the relevant checks, and stage only files that belong to the task. Keep
+commits focused and report their hashes. Keep credentials and ignored local
+data out of commits. Push or rewrite history only at the learner’s explicit
+request.
 
-Use `Codex <codex@local.invalid>` as the committer identity. Use the same author
-identity for Codex-authored changes unless the learner specifies another author.
-Set the identity for the commit command so the learner's Git configuration
-stays intact.
+For joint commits, use `functioner <18595686+functioner@users.noreply.github.com>`
+as the primary author and add `Co-authored-by: Codex <codex@openai.com>` to the
+commit message. Use the learner’s preferred identity if they specify one.
+Use the identity of the collaborator who runs `git commit` as the committer.
+When Codex runs it locally, use `Codex <codex@local.invalid>` as the committer.
+Keep the identity settings scoped to the commit command. For learner-only
+commits, use the learner’s ordinary Git identity.
 
 ```sh
-GIT_AUTHOR_NAME=Codex GIT_AUTHOR_EMAIL=codex@local.invalid \
+GIT_AUTHOR_NAME=functioner GIT_AUTHOR_EMAIL=18595686+functioner@users.noreply.github.com \
 GIT_COMMITTER_NAME=Codex GIT_COMMITTER_EMAIL=codex@local.invalid \
-git commit -m "Describe the change"
+git commit -m "Describe the change" -m "Co-authored-by: Codex <codex@openai.com>"
 ```
 
 ## Run daily study in Codex
