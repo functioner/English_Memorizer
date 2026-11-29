@@ -1,0 +1,24 @@
+{
+  "revision": "884595b47c9f88994d69c5096da907f7855f275a",
+  "words": 8216,
+  "sources": {
+    "gre3000": {
+      "path": "L-GRE-词汇/L-GRE-再要你命3000/L-GRE-再要你命3000顺序版/L-GRE-再要你命3000.csv",
+      "sha256": "40d4970fa2261cc54b58e00163069c15fba89721b977e59bdc3350f829a368ce",
+      "records": 3041,
+      "headwords": 3034
+    },
+    "zhang": {
+      "path": "L-GRE-词汇/L-GRE-Pre2012/L-GRE-词以类记/L-GRE-GRE词以类记-张红岩.csv",
+      "sha256": "b1f4dff4a6e99f4fe4112dbebac9accf31a9020b3e4a3d2b7ff84f4404bf265f",
+      "records": 8096,
+      "headwords": 7561
+    },
+    "magoosh": {
+      "path": "L-GRE-词汇/L-GRE-Magoosh/L-GRE-MagooshFlashcard.csv",
+      "sha256": "43bd1404d918085514c2ab9cca6957ffa95945a59726cf03c0dd2b4dd518d30a",
+      "records": 1020,
+      "headwords": 1008
+    }
+  }
+}

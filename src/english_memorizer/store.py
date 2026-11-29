@@ -1,0 +1,296 @@
+"""SQLite lookup, study history, and auditable comment synchronization."""
+
+import hashlib
+import json
+import sqlite3
+import time
+import uuid
+from collections import defaultdict
+from datetime import datetime, timezone
+from zoneinfo import ZoneInfo
+
+from .dataset import bucket, dump, key, load, shards, write_shard
+from .providers import source_refs
+from .schedule import next_review
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS words (
+    word TEXT PRIMARY KEY, payload TEXT NOT NULL, ready INTEGER NOT NULL, priority TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS edge (
+    origin TEXT NOT NULL, target TEXT NOT NULL, kind TEXT NOT NULL,
+    PRIMARY KEY (origin, target, kind)
+);
+CREATE INDEX IF NOT EXISTS edge_target ON edge(target);
+CREATE TABLE IF NOT EXISTS progress (
+    word TEXT PRIMARY KEY, reviewed INTEGER NOT NULL, due INTEGER NOT NULL,
+    stability REAL NOT NULL, difficulty REAL NOT NULL
+);
+CREATE INDEX IF NOT EXISTS progress_due ON progress(due);
+CREATE TABLE IF NOT EXISTS review (
+    token TEXT PRIMARY KEY, word TEXT NOT NULL, rating TEXT NOT NULL,
+    reviewed INTEGER NOT NULL, due INTEGER NOT NULL, is_new INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS review_day ON review(reviewed);
+CREATE TABLE IF NOT EXISTS pending (
+    slot INTEGER PRIMARY KEY CHECK (slot = 1), token TEXT NOT NULL, word TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS note (
+    word TEXT PRIMARY KEY, text TEXT NOT NULL, base TEXT NOT NULL, version INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS note_history (
+    word TEXT NOT NULL, version INTEGER NOT NULL, edited INTEGER NOT NULL,
+    author TEXT NOT NULL, reason TEXT NOT NULL, text TEXT NOT NULL,
+    PRIMARY KEY (word, version)
+);
+"""
+
+
+def connect(path):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    db = sqlite3.connect(path, timeout=30)
+    db.row_factory = sqlite3.Row
+    db.executescript(SCHEMA)
+    return db
+
+
+def snapshot(data, fallback=False):
+    base = shards(data / "words")
+    if not base:
+        raise ValueError("No word shards. Run seed first.")
+    curated = shards(data / "local" / "curated")
+    pronunciation = shards(data / "local" / "pronunciations")
+    evidence = shards(data / "local" / "evidence") if fallback else {}
+    if fallback and evidence.keys() != base.keys():
+        raise ValueError("The full source evidence is required for fallback. Run seed first.")
+    for overlay in (curated, pronunciation):
+        if overlay.keys() - base.keys():
+            raise ValueError("Local data contains entries outside the GRE union")
+    for word, base_record in base.items():
+        record = {**base_record, **curated.get(word, {})}
+        record.pop("decision", None)
+        accent_data = pronunciation.get(word, {})
+        record["pronunciations"] = [
+            variant for variants in accent_data.values() for variant in variants
+        ] if accent_data else base_record["pronunciations"]
+        covered = {ref for meaning in record["meanings"] for ref in meaning["source_rows"]}
+        record["pending_source_rows"] = sorted(
+            source_refs(record) - covered - record.get("unmatched", {}).keys()
+        )
+        if fallback:
+            record["source_glosses"] = {
+                ref: details for ref, details in evidence[word].items()
+                if ref not in covered or ref in record.get("unmatched", {})
+            }
+        yield word, record
+
+
+def audit(data, limit):
+    results = {name: {"words": 0, "sample": []} for name in (
+        "pending_meanings", "unmatched_meanings", "thesaurus_pending", "missing_british_ipa",
+        "missing_american_ipa", "ipa_without_audio",
+    )}
+    count = 0
+    for word, record in snapshot(data):
+        count += 1
+        prons = record["pronunciations"]
+        problems = {
+            "pending_meanings": record["pending_source_rows"],
+            "unmatched_meanings": record.get("unmatched"),
+            "thesaurus_pending": not record.get("thesaurus_reviewed"),
+            "missing_british_ipa": not any(p["dialect"] == "en-gb" for p in prons),
+            "missing_american_ipa": not any(p["dialect"] == "en-us" for p in prons),
+            "ipa_without_audio": [p for p in prons if not p["audio_url"]],
+        }
+        for name, detail in problems.items():
+            if detail:
+                results[name]["words"] += 1
+                if len(results[name]["sample"]) < limit:
+                    results[name]["sample"].append(word)
+    return {"words": count, **results}
+
+
+def record_note(db, word, text, version, author, reason):
+    db.execute("UPDATE note SET text = ?, version = ? WHERE word = ?", (text, version, word))
+    db.execute("INSERT INTO note_history VALUES (?, ?, ?, ?, ?, ?)",
+               (word, version, int(time.time()), author, reason, text))
+
+
+def build(db, data, fallback=False):
+    count = ready_count = 0
+    with db:
+        db.execute("BEGIN IMMEDIATE")
+        db.execute("DELETE FROM words")
+        db.execute("DELETE FROM edge")
+        for word, record in snapshot(data, fallback):
+            ready = bool(record["meanings"] or record.get("source_glosses"))
+            priority = hashlib.sha256(word.encode()).hexdigest()
+            db.execute("INSERT INTO words VALUES (?, ?, ?, ?)", (word, dump(record), ready, priority))
+            db.executemany("INSERT OR IGNORE INTO edge VALUES (?, ?, ?)", [
+                (word, key(edge["word"]), edge["kind"]) for edge in record["relations"]
+            ])
+            comments = record["comments"]
+            old = db.execute("SELECT * FROM note WHERE word = ?", (word,)).fetchone()
+            if old is None:
+                db.execute("INSERT INTO note VALUES (?, ?, ?, 0)", (word, comments, comments))
+                if comments:
+                    record_note(db, word, comments, 0, "dataset", "Imported initial comment")
+            elif old["base"] != comments:
+                if old["text"] not in (comments, old["base"]):
+                    raise ValueError(
+                        f"Comment conflict for {word!r}: dataset and database both changed. "
+                        "Compare the two versions and reconcile them before rebuilding."
+                    )
+                if old["text"] != comments:
+                    record_note(db, word, comments, old["version"] + 1, "dataset", "Imported comment")
+                db.execute("UPDATE note SET base = ? WHERE word = ?", (comments, word))
+            count += 1
+            ready_count += ready
+        db.execute("DELETE FROM pending WHERE word NOT IN (SELECT word FROM words)")
+    return {"words": count, "studyable": ready_count}
+
+
+def lookup(db, word):
+    row = db.execute("""SELECT words.payload, note.text, note.version
+                        FROM words JOIN note USING(word) WHERE word = ?""", (word,)).fetchone()
+    if row is None:
+        raise ValueError(f"Unknown word {word!r}")
+    return {**json.loads(row["payload"]), "word": word, "comments": row["text"],
+            "comment_version": row["version"]}
+
+
+def links(db, word):
+    lookup(db, word)
+    outgoing = db.execute("""
+        SELECT target AS word, kind, words.word IS NOT NULL AS in_dataset
+        FROM edge LEFT JOIN words ON words.word = target
+        WHERE origin = ? ORDER BY kind, target
+    """, (word,))
+    incoming = db.execute("""
+        SELECT origin AS word, kind FROM edge JOIN words ON words.word = origin
+        WHERE target = ? ORDER BY kind, origin
+    """, (word,))
+    return {"word": word, "outgoing": [dict(row) for row in outgoing],
+            "incoming": [dict(row) for row in incoming]}
+
+
+def note_history(db, word):
+    current = lookup(db, word)
+    edits = db.execute("SELECT version, edited, author, reason, text FROM note_history "
+                       "WHERE word = ? ORDER BY version", (word,))
+    return {"word": word, "text": current["comments"], "version": current["comment_version"],
+            "history": [dict(row) for row in edits]}
+
+
+def edit_note(db, word, text, version, author, reason, append=False):
+    if not author.strip() or not reason.strip():
+        raise ValueError("Author and reason cannot be blank")
+    if append and not text.strip():
+        raise ValueError("Comment to append cannot be blank")
+    with db:
+        db.execute("BEGIN IMMEDIATE")
+        current = lookup(db, word)
+        if version is not None and current["comment_version"] != version:
+            raise ValueError("Comment changed. Read note history for the current version.")
+        revised = "\n\n".join(filter(None, [current["comments"], text])) if append else text
+        if revised != current["comments"]:
+            record_note(db, word, revised, current["comment_version"] + 1, author, reason)
+        return note_history(db, word)
+
+
+def export_notes(db, data):
+    groups = defaultdict(dict)
+    with db:
+        db.execute("BEGIN IMMEDIATE")
+        for row in db.execute("SELECT note.* FROM note JOIN words USING(word) WHERE text != base"):
+            groups[bucket(row["word"])][row["word"]] = row
+        changes = {}
+        for letter, group in groups.items():
+            path = data / "words" / f"{letter}.json"
+            shard = load(path)
+            for word, row in group.items():
+                if shard[word]["comments"] not in (row["text"], row["base"]):
+                    raise ValueError(f"Comment conflict for {word!r}. Reconcile it before exporting.")
+                shard[word]["comments"] = row["text"]
+            changes[path] = shard
+        for path, shard in changes.items():
+            write_shard(path, shard)
+        db.executemany("UPDATE note SET base = text WHERE word = ?",
+                       [(word,) for group in groups.values() for word in group])
+    return {"exported": sum(map(len, groups.values()))}
+
+
+def day_bounds(now, tz):
+    start = datetime.fromtimestamp(now, ZoneInfo(tz)).replace(hour=0, minute=0, second=0, microsecond=0)
+    return int(start.timestamp())
+
+
+def iso(timestamp):
+    return datetime.fromtimestamp(timestamp, timezone.utc).isoformat()
+
+
+def stats(db, tz, now=None):
+    now = int(time.time()) if now is None else now
+    today = day_bounds(now, tz)
+    counts = dict(db.execute("SELECT rating, count(*) FROM review WHERE reviewed >= ? "
+                             "GROUP BY rating", (today,)))
+    sql = """
+        SELECT
+          (SELECT count(*) FROM words),
+          (SELECT count(*) FROM words JOIN progress USING(word)),
+          (SELECT count(*) FROM words JOIN progress USING(word) WHERE due <= ?),
+          (SELECT count(*) FROM words LEFT JOIN progress USING(word)
+           WHERE ready = 1 AND progress.word IS NULL),
+          (SELECT count(*) FROM review WHERE reviewed >= ? AND is_new = 1),
+          (SELECT min(due) FROM progress JOIN words USING(word))
+    """
+    words, learned, due, new, introduced, next_due = db.execute(sql, (now, today)).fetchone()
+    return {"words": words, "started": learned, "due": due, "available_new": new,
+            "introduced_today": introduced, "ratings_today": counts,
+            "next_due_at": iso(next_due) if next_due is not None else None}
+
+
+def prompt(db, new_limit, tz, now=None):
+    now = int(time.time()) if now is None else now
+    with db:
+        db.execute("BEGIN IMMEDIATE")
+        pending = db.execute("SELECT token, word FROM pending").fetchone()
+        if pending:
+            return dict(pending)
+        entry = db.execute("SELECT word FROM progress JOIN words USING(word) "
+                           "WHERE due <= ? ORDER BY due, word LIMIT 1", (now,)).fetchone()
+        if entry is None and stats(db, tz, now)["introduced_today"] < new_limit:
+            entry = db.execute("""
+                SELECT words.word FROM words LEFT JOIN progress USING(word)
+                WHERE ready = 1 AND progress.word IS NULL ORDER BY priority LIMIT 1
+            """).fetchone()
+        if entry is None:
+            return None
+        token = uuid.uuid4().hex
+        db.execute("INSERT INTO pending VALUES (1, ?, ?)", (token, entry["word"]))
+        return {"token": token, "word": entry["word"]}
+
+
+def answer(db, token, rating, now=None):
+    now = int(time.time()) if now is None else now
+    with db:
+        db.execute("BEGIN IMMEDIATE")
+        prior = db.execute("SELECT * FROM review WHERE token = ?", (token,)).fetchone()
+        if prior:
+            if prior["rating"] != rating:
+                raise ValueError("This prompt already has a different answer")
+            word, due = prior["word"], prior["due"]
+        else:
+            pending = db.execute("SELECT word FROM pending WHERE token = ?", (token,)).fetchone()
+            if pending is None:
+                raise ValueError("Unknown review token. Request the next prompt first.")
+            word = pending["word"]
+            previous = db.execute("SELECT * FROM progress WHERE word = ?", (word,)).fetchone()
+            schedule = next_review(previous, rating, now)
+            due = schedule["due"]
+            db.execute("INSERT OR REPLACE INTO progress VALUES (?, ?, ?, ?, ?)",
+                       (word, now, due, schedule["stability"], schedule["difficulty"]))
+            db.execute("INSERT INTO review VALUES (?, ?, ?, ?, ?, ?)",
+                       (token, word, rating, now, due, previous is None))
+            db.execute("DELETE FROM pending")
+        return {"word": word, "rating": rating, "due_at": iso(due), "entry": lookup(db, word)}

@@ -1,0 +1,223 @@
+"""Command line for a single-user vocabulary store over SSH or locally."""
+
+import argparse
+import json
+import os
+import sqlite3
+import sys
+from contextlib import closing, nullcontext
+from pathlib import Path
+from zoneinfo import ZoneInfoNotFoundError
+
+from . import providers, store
+from .dataset import DATA, ROOT, key, load, seed, shards, write_lock
+from .schedule import RATINGS
+
+DEFAULT_DB = ROOT / "state" / "memorizer.sqlite3"
+
+
+def at_least(minimum):
+    def convert(value):
+        number = int(value)
+        if number < minimum:
+            raise argparse.ArgumentTypeError(f"expected an integer >= {minimum}")
+        return number
+    return convert
+
+
+def parser():
+    cli = argparse.ArgumentParser(description=__doc__)
+    cli.add_argument("--data", type=Path, default=Path(os.environ.get("MEMO_DATA", DATA)))
+    cli.add_argument("--db", type=Path, default=Path(os.environ.get("MEMO_DB", DEFAULT_DB)))
+    cli.add_argument("--tz", default=os.environ.get("MEMO_TZ", "UTC"),
+                     help="IANA timezone for daily counts (default UTC)")
+    commands = cli.add_subparsers(required=True, dest="command")
+
+    cmd = commands.add_parser("seed", help="rebuild source evidence from the three pinned GRE inputs")
+    cmd.add_argument("--from-dir", type=Path, help="use exact upstream CSV basenames in this directory")
+
+    cmd = commands.add_parser("fetch", help="fetch one licensed provider in a resumable batch")
+    cmd.add_argument("provider", choices=providers.PROVIDERS)
+    cmd.add_argument("--limit", type=at_least(1), default=100)
+    cmd.add_argument("--daily-limit", type=at_least(1), help="rolling 24-hour cap for this provider")
+    cmd.add_argument("--word", action="append", help="target one or more specific headwords")
+    cmd.add_argument("--query", help="alternate provider spelling for a single --word")
+    cmd.add_argument("--refresh", action="store_true", help="request already cached entries again")
+
+    cmd = commands.add_parser("candidates", help="inspect GRE evidence and dictionary sense IDs")
+    cmd.add_argument("words", nargs="*", metavar="WORD")
+    cmd.add_argument("--pending", type=at_least(1), metavar="LIMIT",
+                     help="inspect the next batch with dictionary data and unfinished curation")
+
+    cmd = commands.add_parser("curate", help="apply word-keyed JSON sense decisions")
+    cmd.add_argument("file", type=Path)
+    commands.add_parser("pronunciations", help="write IPA and audio URLs from cached Oxford data")
+
+    cmd = commands.add_parser("audit", help="count unfinished or unavailable enrichment")
+    cmd.add_argument("--sample", type=at_least(0), default=10)
+
+    cmd = commands.add_parser("build", help="load dataset into SQLite and retain study progress")
+    cmd.add_argument("--source-fallback", action="store_true", help="include original GRE glosses for uncovered rows")
+
+    for name, help_text in (("show", "look up a word"), ("links", "show thesaurus graph edges"),
+                            ("notes", "read a comment and its revision history")):
+        cmd = commands.add_parser(name, help=help_text)
+        cmd.add_argument("word")
+
+    for name, help_text in (("next", "get or resume a prompt without its answer"),
+                            ("study", "study in an interactive terminal")):
+        cmd = commands.add_parser(name, help=help_text)
+        cmd.add_argument("--new-limit", type=at_least(0), default=10,
+                         help="maximum new words per local day (default 10)")
+        if name == "study":
+            cmd.add_argument("--limit", type=at_least(1), default=20,
+                             help="maximum prompts in this session (default 20)")
+
+    cmd = commands.add_parser("answer", help="record recall and reveal the word entry")
+    cmd.add_argument("token")
+    cmd.add_argument("rating", choices=RATINGS)
+    commands.add_parser("stats", help="show today's study activity and next due time")
+
+    for name, help_text in (("note-add", "append a comment"), ("note-set", "replace or consolidate a comment")):
+        cmd = commands.add_parser(name, help=help_text)
+        cmd.add_argument("word")
+        cmd.add_argument("--author", default="learner")
+        cmd.add_argument("--reason", required=True)
+        if name == "note-set":
+            cmd.add_argument("--if-version", type=at_least(0), required=True)
+        content = cmd.add_mutually_exclusive_group(required=True)
+        content.add_argument("--text")
+        content.add_argument("--stdin", action="store_true")
+    commands.add_parser("export-notes", help="write SQLite comments back to versionable JSON shards")
+    return cli
+
+
+def checked_words(data, requested):
+    words = shards(data / "words")
+    if not words:
+        raise ValueError("No word shards. Run seed first.")
+    selected = list(dict.fromkeys(key(word) for word in requested)) if requested else sorted(words)
+    if unknown := set(selected) - words.keys():
+        raise ValueError(f"Unknown word(s): {', '.join(sorted(unknown))}")
+    return words, selected
+
+
+def enrichment(args):
+    requested = args.word if args.command == "fetch" else getattr(args, "words", None)
+    words, selected = checked_words(args.data, requested)
+    cache = args.data / "local" / "responses.sqlite3"
+    guard = nullcontext() if args.command == "candidates" else write_lock(args.data)
+    with guard, closing(providers.connect_cache(cache)) as db:
+        if args.command == "fetch":
+            if args.query is not None and len(args.word or []) != 1:
+                raise ValueError("--query requires exactly one --word")
+            is_mw = args.provider in ("collegiate", "thesaurus")
+            daily = args.daily_limit if args.daily_limit is not None else (1000 if is_mw else 100)
+            return providers.fetch(db, args.provider, selected, args.limit, daily,
+                                   args.query, args.refresh or args.query is not None)
+        if args.command == "candidates":
+            if args.pending and args.words:
+                raise ValueError("Choose either explicit words or --pending")
+            if not args.pending and not args.words:
+                raise ValueError("Provide at least one word or --pending")
+            if args.pending:
+                fetched = {provider: {row[0] for row in db.execute(
+                    "SELECT word FROM response WHERE provider = ?", (provider,)
+                )} for provider in ("collegiate", "thesaurus")}
+                selected = [
+                    word for word, record in store.snapshot(args.data)
+                    if word in fetched["collegiate"] and (
+                        record["pending_source_rows"] or
+                        (word in fetched["thesaurus"] and not record.get("thesaurus_reviewed"))
+                    )
+                ][:args.pending]
+            return [providers.candidates(db, args.data, word, words[word]) for word in selected]
+        if args.command == "curate":
+            return {"words_written": providers.curate(db, args.data, words, load(args.file))}
+        return {"words_written": providers.save_pronunciations(db, args.data, selected)}
+
+
+def study(db, args):
+    for _ in range(args.limit):
+        card = store.prompt(db, args.new_limit, args.tz)
+        if not card:
+            print("No more reviews or new words are available now.")
+            break
+        try:
+            while True:
+                rating = input(f"Do you remember {card['word']}? [yes/no/unsure/quit] ").strip().casefold()
+                if rating in RATINGS or rating == "quit":
+                    break
+        except (EOFError, KeyboardInterrupt):
+            print()
+            break
+        if rating == "quit":
+            break
+        result = store.answer(db, card["token"], rating)
+        entry = result["entry"]
+        for sense in entry["meanings"]:
+            print(f"  {sense['part_of_speech']}: {sense['definition']}")
+            for usage in sense["usage"]:
+                print(f"    {usage}")
+            for example in sense["examples"]:
+                print(f"    {example}")
+        for ref, source in entry.get("source_glosses", {}).items():
+            print(f"  GRE source ({ref}): {source['gloss']}")
+            if source.get("example"):
+                print(f"    {source['example']}")
+        for item in entry["pronunciations"]:
+            print(f"  {item['dialect']} /{item['ipa']}/ {item['audio_url'] or ''}")
+        if entry["comments"]:
+            print(f"  Your comment: {entry['comments']}")
+        print(f"  Next review {result['due_at']}\n")
+
+
+def execute(args):
+    command = args.command
+    if command == "seed":
+        with write_lock(args.data):
+            return seed(args.data, args.from_dir)
+    if command == "audit":
+        return store.audit(args.data, args.sample)
+    if command in ("fetch", "candidates", "curate", "pronunciations"):
+        return enrichment(args)
+    if command != "build" and not args.db.is_file():
+        raise ValueError("Build the SQLite database first.")
+    with closing(store.connect(args.db)) as db:
+        if command == "build":
+            return store.build(db, args.data, args.source_fallback)
+        if command == "stats":
+            return store.stats(db, args.tz)
+        if command == "next":
+            return {"prompt": store.prompt(db, args.new_limit, args.tz)}
+        if command == "answer":
+            return store.answer(db, args.token, args.rating)
+        if command == "study":
+            return study(db, args)
+        if command == "export-notes":
+            with write_lock(args.data):
+                return store.export_notes(db, args.data)
+        word = key(args.word)
+        if command == "show":
+            return store.lookup(db, word)
+        if command == "links":
+            return store.links(db, word)
+        if command == "notes":
+            return store.note_history(db, word)
+        return store.edit_note(db, word, sys.stdin.read() if args.stdin else args.text,
+                               getattr(args, "if_version", None), args.author, args.reason,
+                               append=command == "note-add")
+
+
+def main():
+    args = parser().parse_args()
+    try:
+        result = execute(args)
+        if args.command != "study":
+            print(json.dumps(result, ensure_ascii=False, indent=2))
+    except (ValueError, TypeError, OSError, sqlite3.Error, ZoneInfoNotFoundError) as exc:
+        raise SystemExit(str(exc)) from None
+
+
+if __name__ == "__main__":
+    main()
