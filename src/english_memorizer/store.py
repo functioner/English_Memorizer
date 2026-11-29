@@ -9,9 +9,11 @@ from collections import defaultdict
 from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
 
-from . import headwords, secure
+from . import headwords, merriam_webster as mw
 from .dataset import atomic_text, bucket, dump, key, load, shards, source_refs, wordlist_refs, write_shard
 from .schedule import next_review
+
+STUDY_VERSION = 2
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS words (
@@ -22,9 +24,6 @@ CREATE TABLE IF NOT EXISTS edge (
     PRIMARY KEY (origin, target, kind)
 );
 CREATE INDEX IF NOT EXISTS edge_target ON edge(target);
-CREATE TABLE IF NOT EXISTS licensed_edge (
-    target BLOB NOT NULL, origin TEXT NOT NULL, PRIMARY KEY (target, origin)
-);
 CREATE TABLE IF NOT EXISTS headword_alias (word TEXT PRIMARY KEY, target TEXT);
 CREATE TABLE IF NOT EXISTS headword_config (slot INTEGER PRIMARY KEY CHECK (slot = 1), digest TEXT);
 CREATE TABLE IF NOT EXISTS progress (
@@ -60,12 +59,6 @@ def connect(path):
     return db
 
 
-def mw_status(data, keys):
-    if not secure.has_encrypted_data(data):
-        return "none"
-    return "decrypted" if keys is not None else "locked: Merriam-Webster keys not configured"
-
-
 def inherited_curation(word, forms, curated):
     own = curated.get(word, {})
     meanings = {item["id"]: item for item in own.get("meanings", [])}
@@ -97,10 +90,11 @@ def inherited_curation(word, forms, curated):
             "thesaurus_reviewed": bool(own.get("thesaurus_reviewed") and not pending_thesaurus)}
 
 
-def snapshot(data, fallback=False, keys=None, catalog=None):
+def snapshot(data, fallback=False, catalog=None, curated=None):
     raw = shards(data / "words")
     base, _ = headwords.catalog(data, raw) if catalog is None else catalog
-    curated = secure.mw_shards(data, keys)
+    if curated is None:
+        curated = mw.curated(data)
     pronunciation = shards(data / "local" / "pronunciations")
     evidence = shards(data / "local" / "evidence") if fallback else {}
     if fallback and evidence.keys() != raw.keys():
@@ -108,8 +102,7 @@ def snapshot(data, fallback=False, keys=None, catalog=None):
     for word, base_record in base.items():
         record = dict(base_record)
         forms = record.get("headword_forms", {})
-        record["_licensed"] = word in curated or any(form in curated for form in forms)
-        if record["_licensed"]:
+        if word in curated or any(form in curated for form in forms):
             record.update(inherited_curation(word, forms, curated))
         accent_data = pronunciation.get(word, {})
         record["pronunciations"] = [
@@ -139,13 +132,14 @@ def snapshot(data, fallback=False, keys=None, catalog=None):
         yield word, record
 
 
-def audit(data, limit, keys=None):
+def audit(data, limit):
     results = {name: {"words": 0, "sample": []} for name in (
         "pending_meanings", "unmatched_meanings", "thesaurus_pending", "missing_british_ipa",
         "missing_american_ipa", "ipa_without_audio",
     )}
     count = 0
-    for word, record in snapshot(data, keys=keys):
+    curated = mw.curated(data)
+    for word, record in snapshot(data, curated=curated):
         count += 1
         prons = record["pronunciations"]
         problems = {
@@ -161,7 +155,7 @@ def audit(data, limit, keys=None):
                 results[name]["words"] += 1
                 if len(results[name]["sample"]) < limit:
                     results[name]["sample"].append(word)
-    return {"words": count, "merriam_webster": mw_status(data, keys), **results}
+    return {"words": count, "merriam_webster": "local" if curated else "none", **results}
 
 
 def record_note(db, word, text, version, author, reason):
@@ -203,34 +197,34 @@ def update_aliases(db, raw, rules):
             record_note(db, target, revised, new["version"] + 1, "dataset", f"Imported comment from {form}")
 
 
-def build(db, data, fallback=False, keys=None):
+def build(db, data, fallback=False):
     count = ready_count = 0
     raw = shards(data / "words")
     active, rules = headwords.catalog(data, raw)
     targets = {form: rule.get("target") for form, rule in rules.items()}
-    migrate = db.execute("PRAGMA user_version").fetchone()[0] == 0
+    version = db.execute("PRAGMA user_version").fetchone()[0]
+    curated = mw.curated(data)
     with db:
         db.execute("BEGIN IMMEDIATE")
+        legacy_words = {row[0] for row in db.execute("SELECT word FROM words WHERE typeof(payload) = 'blob'")}
+        missing = {word for word in legacy_words & active.keys()
+                   if word not in curated and not active[word].get("headword_forms", {}).keys() & curated.keys()}
+        if missing:
+            raise ValueError("The existing study database contains legacy entries. Restore the original "
+                             f"Merriam-Webster shards for {', '.join(sorted(missing)[:3])}. {mw.MIGRATE}")
         db.execute("DELETE FROM words")
         db.execute("DELETE FROM edge")
-        db.execute("DELETE FROM licensed_edge")
-        for word, record in snapshot(data, fallback, keys, (active, rules)):
-            licensed = record.pop("_licensed")
+        db.execute("DROP TABLE IF EXISTS licensed_edge")
+        for word, record in snapshot(data, fallback, (active, rules), curated):
             ready = bool(record["meanings"] or record.get("source_glosses"))
             priority = hashlib.sha256(word.encode()).hexdigest()
             comments = record.pop("comments")
             payload = dump(record)
             edges = [(targets.get(term) or term, edge["kind"]) for edge in record["relations"]
                      if (term := key(edge["word"]))]
-            if licensed:
-                payload = secure.encrypt(keys, payload.encode("utf-8"), secure.study_context(word))
-                db.executemany("INSERT OR IGNORE INTO licensed_edge VALUES (?, ?)", (
-                    (secure.target_digest(keys, term), word) for term, _ in edges
-                ))
-            else:
-                db.executemany("INSERT OR IGNORE INTO edge VALUES (?, ?, ?)", (
-                    (word, term, kind) for term, kind in edges
-                ))
+            db.executemany("INSERT OR IGNORE INTO edge VALUES (?, ?, ?)", (
+                (word, term, kind) for term, kind in edges
+            ))
             db.execute("INSERT INTO words VALUES (?, ?, ?, ?)", (word, payload, ready, priority))
             old = db.execute("SELECT * FROM note WHERE word = ?", (word,)).fetchone()
             if old is None:
@@ -251,11 +245,11 @@ def build(db, data, fallback=False, keys=None):
         update_aliases(db, raw, rules)
         db.execute("DELETE FROM pending WHERE word NOT IN (SELECT word FROM words WHERE ready = 1)")
         db.execute("INSERT OR REPLACE INTO headword_config VALUES (1, ?)", (vocabulary_digest(data, rules),))
-    if migrate:
+    if version < STUDY_VERSION:
         db.execute("VACUUM")
-        db.execute("PRAGMA user_version = 1")
+        db.execute(f"PRAGMA user_version = {STUDY_VERSION}")
     db.execute("PRAGMA wal_checkpoint(TRUNCATE)")
-    return {"words": count, "studyable": ready_count, "merriam_webster": mw_status(data, keys)}
+    return {"words": count, "studyable": ready_count, "merriam_webster": "local" if curated else "none"}
 
 
 def vocabulary_digest(data, rules):
@@ -279,24 +273,22 @@ def resolve_word(db, word):
     return alias["target"]
 
 
-def lookup(db, word, keys=None):
+def lookup(db, word):
     word = resolve_word(db, word)
     row = db.execute("""SELECT words.payload, note.text, note.version
                         FROM words JOIN note USING(word) WHERE word = ?""", (word,)).fetchone()
     if row is None:
         raise ValueError(f"Unknown word {word!r}")
     payload = row["payload"]
-    if secure.is_encrypted(payload):
-        if keys is None:
-            raise ValueError("This study entry is locked. Configure the Merriam-Webster keys on the study host.")
-        payload = secure.decrypt(keys, payload, secure.study_context(word))
+    if isinstance(payload, bytes):
+        raise ValueError("This study entry uses the legacy format. Rebuild the study database.")
     return {**json.loads(payload), "word": word, "comments": row["text"],
             "comment_version": row["version"]}
 
 
-def links(db, word, keys=None):
+def links(db, word):
     word = resolve_word(db, word)
-    entry = lookup(db, word, keys)
+    entry = lookup(db, word)
     aliases = dict(db.execute("SELECT word, target FROM headword_alias"))
     targets = sorted({(edge["kind"], aliases.get(term) or term) for edge in entry["relations"]
                       if (term := key(edge["word"]))})
@@ -309,21 +301,6 @@ def links(db, word, keys=None):
         SELECT origin AS word, kind FROM edge JOIN words ON words.word = origin
         WHERE target = ?
     """, (word,))}
-    indexed = db.execute("""
-        SELECT payload FROM licensed_edge JOIN words ON words.word = origin LIMIT 1
-    """).fetchone()
-    if indexed:
-        if keys is None:
-            raise ValueError("The relationship index is locked. Configure the Merriam-Webster keys on the study host.")
-        if secure.blob_key_id(indexed["payload"]) != secure.key_id(keys):
-            raise ValueError("The relationship index uses different keys. Rebuild after rotating the keys.")
-        for (origin,) in db.execute("SELECT origin FROM licensed_edge WHERE target = ?",
-                                    (secure.target_digest(keys, word),)):
-            match = lookup(db, origin, keys)
-            for edge in match["relations"]:
-                term = key(edge["word"])
-                if (aliases.get(term) or term) == word:
-                    incoming.add((origin, edge["kind"]))
     return {"word": word, "outgoing": outgoing, "incoming": [
         {"word": origin, "kind": kind} for origin, kind in sorted(incoming, key=lambda item: (item[1], item[0]))
     ]}
@@ -454,7 +431,7 @@ def prompt(db, new_limit, tz, now=None):
         return {"token": token, "word": entry["word"]}
 
 
-def answer(db, token, rating, now=None, keys=None):
+def answer(db, token, rating, now=None):
     now = int(time.time()) if now is None else now
     with db:
         db.execute("BEGIN IMMEDIATE")
@@ -476,4 +453,4 @@ def answer(db, token, rating, now=None, keys=None):
             db.execute("INSERT INTO review VALUES (?, ?, ?, ?, ?, ?)",
                        (token, word, rating, now, due, previous is None))
             db.execute("DELETE FROM pending")
-        return {"word": word, "rating": rating, "due_at": iso(due), "entry": lookup(db, word, keys)}
+        return {"word": word, "rating": rating, "due_at": iso(due), "entry": lookup(db, word)}

@@ -32,17 +32,22 @@ Ask Codex to **“Review questionable headwords before enrichment”** to check 
 
 The SQLite database, raw provider responses, GRE glosses, and Oxford pronunciation records are local. The dataset stores pronunciation audio URLs. The current checkout includes the headword union and the enrichment code. Merriam-Webster and Oxford data are populated by running the licensed workflows with your own credentials.
 
-### Merriam-Webster keys and encrypted entries
+### Merriam-Webster keys and local data
 
-Copy [config/merriam-webster.example.json](config/merriam-webster.example.json) to `config/merriam-webster.json` and fill in your Collegiate Dictionary and Collegiate Thesaurus keys. Git ignores that file, so never force-add it. Run `chmod 600 config/merriam-webster.json` so other accounts on the machine cannot read it. `MW_DICTIONARY_KEY` and `MW_THESAURUS_KEY` override the file, and `MEMO_MW_KEYS` points to a key file elsewhere.
+Curated entries are readable JSON files in `data/English/merriam-webster/`.
+Git ignores that directory, the SQLite caches and study database, and your
+credentials file. Use `./memo candidates WORD` to inspect cached dictionary
+candidates for a word.
 
-The provider cache, curated shards, and Merriam-Webster records in the study
-database are encrypted with a key derived from both API keys. The binary shards
-are ignored by Git. Transfer them privately to your other authorized machines.
-If you upgrade a database created by an earlier version, rebuild it in place
-to preserve progress and replace its vocabulary index. If you rotate provider
-keys, re-encrypt the cache and shards with `./memo mw-encrypt --from-keys OLD.json`
-and rebuild with the new keys. [Storage and migration details](docs/dataset.md)
+Set `MW_DICTIONARY_KEY` or `MW_THESAURUS_KEY` for the reference you fetch,
+or enter your keys in an ignored copy of
+[the example config](config/merriam-webster.example.json).
+`MEMO_MW_KEYS` points to a config elsewhere. Curation, builds, and study
+use the local records without API credentials.
+
+If you have older encrypted records, run `./memo mw-migrate` once with
+the original keys, then rebuild the same study database to retain progress.
+[Migration details](docs/dataset.md#migrate-older-merriam-webster-data)
 
 ### macOS
 

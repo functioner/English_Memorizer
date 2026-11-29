@@ -44,7 +44,7 @@ and SHA-256 digests. The [GRE-CN license](../data/English/GRE-CN-LICENSE.txt) is
 `data/English/local/evidence/`. The tracked shards contain headwords and source
 references. The original glosses and examples, the Anki package and extracted
 database, and provider records stay local. The curated Merriam-Webster entries
-are stored in encrypted shards in `data/English/merriam-webster/`. The private
+are stored as readable JSON in `data/English/merriam-webster/`, which Git ignores. The private
 Oxford IPA and audio links are stored in `data/English/local/pronunciations/`.
 
 ### Rebuild from local inputs
@@ -110,7 +110,7 @@ canonical card.
 
 Merriam-Webster requires written approval for automated queries. Confirm the applicable storage and use rights for the collection workflow with the provider. Its published non-commercial quota is 1,000 queries per reference work per day, with up to two reference works. This tool uses the Collegiate Dictionary and Collegiate Thesaurus. [Merriam-Webster API terms](https://dictionaryapi.com/info/terms-of-service)
 
-With the applicable permissions, copy `config/merriam-webster.example.json` to `config/merriam-webster.json` (ignored by Git) and enter both keys. The environment variables `MW_DICTIONARY_KEY` and `MW_THESAURUS_KEY` take precedence over the file. Then run batches manually.
+With the applicable permissions, copy `config/merriam-webster.example.json` to `config/merriam-webster.json` (ignored by Git) and enter the key for each reference you plan to fetch. The environment variables `MW_DICTIONARY_KEY` and `MW_THESAURUS_KEY` take precedence over the file. Then run batches manually.
 
 ```sh
 ./memo fetch collegiate --limit 200
@@ -120,11 +120,31 @@ With the applicable permissions, copy `config/merriam-webster.example.json` to `
 
 The private response cache (`local/responses.sqlite3`) saves each completed request. The next invocation skips cached lookups, including spelling suggestions and actual misses. The rolling 24-hour cap defaults to 1,000 attempts per Merriam-Webster work, counts failed attempts, and uses the same database across runs. Set `--daily-limit` to match your agreement and other usage. A transport error or rate limit ends the current batch. To retry an existing word or supply a documented variant, use `--word WORD --refresh` or `--word WORD --query PROVIDER_SPELLING`. Check the provider spelling and its actual senses before accepting an alternate lookup.
 
-### Encrypted storage
+### Readable local storage
 
-Merriam-Webster response bodies, curated entries, and licensed study records are encrypted at rest. SQLite uses a keyed index for reverse thesaurus lookups. The study database also holds ordinary review state and personal comments. The data key is derived with HKDF-SHA256 from both API keys. Each record is compressed, encrypted with an HMAC-SHA256 counter-mode keystream under a random nonce, and authenticated with HMAC-SHA256 (encrypt-then-MAC). The tag also covers the record's location (provider and word, or shard letter), so records cannot be swapped between locations undetected. All of this uses only the Python standard library. Both keys are needed for every Merriam-Webster command and to include the entries in `build` or `audit`. Without them, `build` and `audit` report `"merriam_webster": "locked: …"`.
+Open `data/English/merriam-webster/a.json` for curated headwords beginning with
+`a`. Each letter’s file contains readable JSON keyed by word. Run
+`./memo build` with your usual options after editing a shard to refresh the study
+database. The original API responses are JSON text in
+`data/English/local/responses.sqlite3`. Use `./memo candidates WORD` to inspect
+the parsed cached senses and suggestions. Git ignores these files, the study
+database, and the credentials file. Fetching each reference requires its own
+key. Reading local data, curation, and study work without keys.
 
-`./memo mw-encrypt` encrypts plaintext data left by earlier versions: `TEXT` bodies in the response cache and `local/curated/*.json` shards. It deletes those shards after encrypting them. After replacing a key, run `./memo mw-encrypt --from-keys OLD_KEYS.json` with the previous keys in the example file's format, then rebuild the study database with the new keys. To upgrade an existing study database, run `./memo build` using its usual options and database path. This replaces legacy study entries and preserves progress and comment history. Copies and backups made by earlier versions may still contain plaintext. Data encrypted under lost keys cannot be recovered. Fetching again is the only way to rebuild it.
+### Migrate older Merriam-Webster data
+
+Run `./memo mw-migrate` with the dictionary and thesaurus keys originally used
+for the encrypted data. If the current keys differ, pass
+`./memo mw-migrate --from-keys PATH` with the old keys in the example config
+format. The command also imports old JSON shards in `local/curated/`. It saves
+readable shards in `data/English/merriam-webster/`, converts cached responses in
+place, and moves the original shard files to
+`data/English/local/merriam-webster-legacy/`. The request log is kept.
+
+Rebuild the same study database afterward with `./memo build` or
+`./memo build --source-fallback`, whichever you normally use. Rebuilding
+preserves progress and comment history. If a study database has legacy entries,
+restore the original shards alongside it before migration.
 
 ## Curate meanings and relationships
 

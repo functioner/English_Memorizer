@@ -41,8 +41,8 @@ to resume, run the session in chat. Execute the commands yourself. Read
   with the pinned GRE source evidence. Run `seed` yourself if that evidence is
   missing. If `next` reports that a rebuild is needed, rebuild the same database
   and resume. Use the existing GRE fallback when that was the study source.
-  If an upgrade or key error affects already-curated content, resolve it on the
-  study host before proceeding.
+  If an upgrade requires migrating legacy Merriam-Webster data, migrate it on
+  the study host before rebuilding.
   Keep credentials on that host and out of chat. Enrollment in study never starts
   provider collection or spends dictionary quota.
 - Use `next` and keep its token private. Start with one prompt: **Do you remember
@@ -80,7 +80,7 @@ distinctions and examples. Export comments only when requested.
 
 When the learner asks Codex to review headwords, run `headwords scan` or
 `headwords scan WORD` yourself. After enrichment batches, inspect cached misses with
-`headwords scan --cached` when the provider keys are available. Treat spelling
+`headwords scan --cached`. Treat spelling
 similarity and provider suggestions as leads. Compare the original glosses, part of
 speech, and a dictionary entry before recording a correction, variant, exclusion,
 or decision to keep both words. Leave ambiguous entries unresolved. Use the
@@ -93,4 +93,12 @@ sources to scope meanings if available. For a spelling-only headword, use a
 single such row to anchor its common dictionary senses. The rest remain attached
 as provenance.
 
-Read [the dataset guide](docs/dataset.md). Use `candidates` to compare the pinned GRE glosses and examples with Merriam-Webster candidate senses. Align by meaning and part of speech and check each sense in a multi-meaning row. Preserve prior correct choices when revising a decision. Use `unmatched` with a reason where a source sense remains uncovered. Keep pronunciation variants tied to their provider dialects. Keep provider responses and licensed data in the ignored local directory. Merriam-Webster data is stored only in encrypted form. Never print, copy, or commit `config/merriam-webster.json` or the key values, and never write decrypted Merriam-Webster output to tracked files.
+Read [the dataset guide](docs/dataset.md). Use `candidates` to compare the pinned GRE
+glosses and examples with Merriam-Webster candidate senses. Align by meaning and
+part of speech and check each sense in a multi-meaning row. Preserve prior correct
+choices when revising a decision. Use `unmatched` with a reason where a source sense
+remains uncovered. Keep pronunciation variants tied to their provider dialects.
+
+Keep readable Merriam-Webster shards under the ignored `data/English/merriam-webster/`
+directory. Keep raw responses under `data/English/local/`. Keep credentials on the
+study host and provider content out of tracked files.

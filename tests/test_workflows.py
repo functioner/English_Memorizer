@@ -1,3 +1,4 @@
+import base64
 import io
 import json
 import sqlite3
@@ -9,10 +10,18 @@ from unittest.mock import patch
 from urllib.error import HTTPError
 from zipfile import ZipFile
 
-from english_memorizer import anki, dataset, headwords, providers, secure, store
+from english_memorizer import anki, dataset, headwords, legacy_mw, merriam_webster as mw, providers, store
 from english_memorizer.__main__ import checked_words
 
-KEYS = secure.MWKeys("dictionary-test-key", "thesaurus-test-key")
+# Fixtures created by the previous EMMW1 writer with the test keys below.
+LEGACY_SHARD = base64.b64decode(
+    "RU1NVzFH5eb+01557rIW1cWAYv6JqKgtM4W2CHbuUPzFGNskf7h0WtYVm13QcwWgWiX5MltlAr5BAOUfKptpeK73sNDln7PrB"
+    "FWzLLA8jkuPl9GRGcGlzb3cKqHgRacCmLHk1TPWkiAniQfiFEdMUPtrHgcI86qBSHWN7PBPpy36GncUgmDRZtmbjqm/cDwkk+r+"
+    "8gR6uz29GnyckIangGpooFzPPJxs9co+/q4U+GZzmwcqjlWfHNcH"
+)
+LEGACY_RESPONSE = base64.b64decode(
+    "RU1NVzFH5eb+01557g4O0Cu3W54eLTfE3OghKydeScl8rKH8aZOswn0t9fR1eFNWoyaEcrxUNqVfLVTopC2VHIrH2cghVzN57BlgR9PmmFU="
+)
 
 
 def mw_entry(word, definitions, edges=None):
@@ -68,58 +77,57 @@ class Workflows(unittest.TestCase):
         with closing(providers.connect_cache(self.data / "cache.sqlite3")) as cache:
             for provider, body in (("thesaurus", [thesaurus]), ("collegiate", [collegiate]),
                                    ("en-gb", british), ("en-us", american)):
-                providers.save_response(cache, provider, self.word, self.word, body, KEYS)
-            ready = providers.candidates(cache, self.data, self.word, self.words[self.word], KEYS)
+                providers.save_response(cache, provider, self.word, self.word, body)
+            ready = providers.candidates(cache, self.data, self.word, self.words[self.word])
             mw1, mw2, _ = ready["collegiate"]["senses"]
             ts, = ready["thesaurus"]["senses"]
             decisions = {self.word: {"rows": {"gre3000:1": [mw1, mw2]},
                                      "thesaurus": {ts: [mw1]}}}
-            providers.curate(cache, self.data, self.words, decisions, KEYS)
+            providers.curate(cache, self.data, self.words, decisions)
             providers.save_pronunciations(cache, self.data, self.words)
-            after = providers.candidates(cache, self.data, self.word, self.words[self.word], KEYS)
+            after = providers.candidates(cache, self.data, self.word, self.words[self.word])
             self.assertEqual(after["previous_decision"], decisions[self.word])
         with closing(store.connect(self.data / "study.sqlite3")) as db:
-            self.assertEqual(store.build(db, self.data, keys=KEYS),
-                             {"words": 2, "studyable": 1, "merriam_webster": "decrypted"})
-            result = store.lookup(db, self.word, KEYS)
+            self.assertEqual(store.build(db, self.data),
+                             {"words": 2, "studyable": 1, "merriam_webster": "local"})
+            result = store.lookup(db, self.word)
             self.assertEqual([m["id"] for m in result["meanings"]], [mw1, mw2])
             self.assertEqual(result["meanings"][0]["examples"], ["An example."])
             self.assertEqual(result["meanings"][0]["usage"], ["Formal usage."])
             self.assertEqual(len(result["pronunciations"]), 3)
             self.assertIn("abate-gb.mp3", result["pronunciations"][0]["audio_url"])
             self.assertIn("abate-us.mp3", result["pronunciations"][-1]["audio_url"])
-            self.assertEqual(store.links(db, "allay", KEYS)["incoming"], [{"word": "abate", "kind": "synonym"}])
-            self.assertEqual(store.links(db, self.word, KEYS)["outgoing"][0]["in_dataset"], 0)
-            self.assertEqual(store.audit(self.data, 5, KEYS)["ipa_without_audio"]["sample"], ["abate"])
+            self.assertEqual(store.links(db, "allay")["incoming"], [{"word": "abate", "kind": "synonym"}])
+            self.assertEqual(store.links(db, self.word)["outgoing"][0]["in_dataset"], 0)
+            self.assertEqual(store.audit(self.data, 5)["ipa_without_audio"]["sample"], ["abate"])
             prompt = store.prompt(db, 1, "UTC", 1700000000)
-            with self.assertRaisesRegex(ValueError, "locked"):
-                store.answer(db, prompt["token"], "yes", 1700000000)
-            self.assertEqual(store.prompt(db, 1, "UTC", 1700000000), prompt)
-            self.assertEqual(store.stats(db, "UTC", 1700000000)["ratings_today"], {})
-            self.assertEqual(store.answer(db, prompt["token"], "yes", 1700000000, KEYS)["entry"], result)
-        stored = (self.data / "study.sqlite3").read_bytes()
-        self.assertNotIn(b"make less intense", stored)
-        self.assertNotIn(b"increase", stored)
+            self.assertEqual(store.answer(db, prompt["token"], "yes", 1700000000)["entry"], result)
+            stored = db.execute("SELECT payload FROM words WHERE word = ?", (self.word,)).fetchone()[0]
+            self.assertEqual(json.loads(stored)["meanings"][0]["definition"], "make less intense")
+        shard = self.data / "merriam-webster" / "a.json"
+        self.assertIn('\n  "abate"', shard.read_text())
+        self.assertEqual(dataset.load(shard)[self.word]["meanings"][0]["definition"], "make less intense")
 
     def test_quota_and_resume_count_failed_requests(self):
         error = HTTPError("https://example.invalid", 429, "quota", {}, None)
-        with closing(providers.connect_cache(self.data / "cache.sqlite3")) as db:
+        with closing(providers.connect_cache(self.data / "cache.sqlite3")) as db, patch.dict(
+            "os.environ", {"MW_DICTIONARY_KEY": "dictionary-test-key", "MW_THESAURUS_KEY": ""}
+        ):
             with patch("english_memorizer.providers.urlopen", side_effect=error) as request:
                 with self.assertRaisesRegex(ValueError, "HTTP 429"):
-                    providers.fetch(db, "collegiate", [self.word], 1, 1, keys=KEYS)
-                self.assertTrue(providers.fetch(db, "collegiate", [self.word], 1, 1,
-                                                keys=KEYS)["quota_reached"])
+                    providers.fetch(db, "collegiate", [self.word], 1, 1)
+                self.assertTrue(providers.fetch(db, "collegiate", [self.word], 1, 1)["quota_reached"])
                 self.assertEqual(request.call_count, 1)
             with patch("english_memorizer.providers.urlopen") as request:
                 request.return_value.__enter__.return_value.read.return_value = '["similar"]'
-                first = providers.fetch(db, "collegiate", [self.word], 1, 2, keys=KEYS)
-                second = providers.fetch(db, "collegiate", [self.word], 1, 2, keys=KEYS)
+                first = providers.fetch(db, "collegiate", [self.word], 1, 2)
+                second = providers.fetch(db, "collegiate", [self.word], 1, 2)
                 self.assertEqual((first["saved"], first["missing"], second["attempted"]), (1, 1, 0))
                 self.assertIn("key=dictionary-test-key", request.call_args[0][0].full_url)
             stored = db.execute("SELECT body FROM response").fetchone()[0]
-            self.assertTrue(secure.is_encrypted(stored))
-            self.assertNotIn(b"similar", stored)
-            self.assertEqual(providers.response_for(db, "collegiate", self.word, KEYS)[1], ["similar"])
+            self.assertEqual(json.loads(stored), ["similar"])
+            self.assertIsInstance(stored, str)
+            self.assertEqual(providers.response_for(db, "collegiate", self.word)[1], ["similar"])
 
     def test_prompt_answer_rebuild_and_comment_conflict(self):
         path = self.data / "study.sqlite3"
@@ -227,46 +235,46 @@ class Workflows(unittest.TestCase):
             self.assertEqual(set(abate["source_glosses"]), {"gre3000:1"})
             self.assertEqual(store.lookup(db, "allay")["source_glosses"], {})
             providers.save_response(cache, "collegiate", "allay", "allay",
-                                    [mw_entry("allay", ["calm down"])], KEYS)
-            candidates = providers.candidates(cache, self.data, "allay", self.words["allay"], KEYS)
+                                    [mw_entry("allay", ["calm down"])])
+            candidates = providers.candidates(cache, self.data, "allay", self.words["allay"])
             self.assertEqual(candidates["headword_only_source_rows"], ["xatta_combined:12", "xatta_gregmat:9"])
             sense, = candidates["collegiate"]["senses"]
-            providers.curate(cache, self.data, self.words, {"allay": {"rows": {"xatta_combined:12": [sense]}}}, KEYS)
-            self.assertEqual(store.build(db, self.data, fallback=True, keys=KEYS)["studyable"], 2)
-            self.assertEqual(store.lookup(db, "allay", KEYS)["pending_source_rows"], [])
+            providers.curate(cache, self.data, self.words, {"allay": {"rows": {"xatta_combined:12": [sense]}}})
+            self.assertEqual(store.build(db, self.data, fallback=True)["studyable"], 2)
+            self.assertEqual(store.lookup(db, "allay")["pending_source_rows"], [])
 
 
     def test_variant_retains_cached_candidates_and_inherits_curated_sense(self):
         with closing(providers.connect_cache(self.data / "cache.sqlite3")) as cache:
             providers.save_response(cache, "collegiate", "allay", "allay",
-                                    [mw_entry("allay", ["calm down"])], KEYS)
-            providers.save_response(cache, "collegiate", "abate", "abate", ["abated"], KEYS)
-            alias_entry = providers.candidates(cache, self.data, "allay", self.words["allay"], KEYS)
+                                    [mw_entry("allay", ["calm down"])])
+            providers.save_response(cache, "collegiate", "abate", "abate", ["abated"])
+            alias_entry = providers.candidates(cache, self.data, "allay", self.words["allay"])
             sense_id, = alias_entry["collegiate"]["senses"]
             providers.curate(cache, self.data, self.words, {
                 "allay": {"rows": {"gre3000:2": [sense_id]}},
-            }, KEYS)
+            })
             headwords.write_decision(self.data, "allay", "variant", "abate", "Test merge")
             words, _ = headwords.catalog(self.data)
-            candidate = providers.candidates(cache, self.data, "abate", words["abate"], KEYS)
+            candidate = providers.candidates(cache, self.data, "abate", words["abate"])
             self.assertEqual(candidate["collegiate"]["senses"][sense_id]["lookup_form"], "allay")
             self.assertEqual(candidate["evidence"]["gre3000:2"]["gloss"], "calm or ease")
-            self.assertEqual(providers.cached_misses(cache, {}, None, False, KEYS),
+            self.assertEqual(providers.cached_misses(cache, {}, None, False),
                              [{"word": "abate", "lookup": "abate", "suggestions": ["abated"]}])
             providers.save_response(cache, "en-gb", "allay", "allay", {
                 "results": [{"pronunciations": [{"phoneticNotation": "IPA", "phoneticSpelling": "əˈleɪ"}]}],
             })
             providers.save_pronunciations(cache, self.data, ["allay"])
             with closing(store.connect(self.data / "study.sqlite3")) as db:
-                store.build(db, self.data, keys=KEYS)
-                self.assertEqual(store.lookup(db, "abate", KEYS)["meanings"][0]["id"], sense_id)
-                self.assertEqual(store.lookup(db, "abate", KEYS)["pending_source_rows"], ["gre3000:1"])
-                self.assertEqual(store.lookup(db, "abate", KEYS)["pronunciations"][0]["spelling"], "allay")
+                store.build(db, self.data)
+                self.assertEqual(store.lookup(db, "abate")["meanings"][0]["id"], sense_id)
+                self.assertEqual(store.lookup(db, "abate")["pending_source_rows"], ["gre3000:1"])
+                self.assertEqual(store.lookup(db, "abate")["pronunciations"][0]["spelling"], "allay")
                 providers.curate(cache, self.data, words, {
                     "abate": {"unmatched": {"gre3000:2": "Checked again and rejected"}},
-                }, KEYS)
-                store.build(db, self.data, keys=KEYS)
-                self.assertEqual(store.lookup(db, "abate", KEYS)["meanings"], [])
+                })
+                store.build(db, self.data)
+                self.assertEqual(store.lookup(db, "abate")["meanings"], [])
 
 
 class SourceImport(unittest.TestCase):
@@ -338,109 +346,77 @@ class SourceImport(unittest.TestCase):
             self.assertEqual(updated["abate"]["comments"], "Keep this note.")
             self.assertEqual(updated["abate"]["sources"], {"gre3000": [1], "fojiao": [15]})
 
-class Encryption(unittest.TestCase):
+class MerriamWebsterStorage(unittest.TestCase):
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         self.data = Path(temp.name)
 
-    def test_round_trip_and_rejections(self):
-        blob = secure.encrypt(KEYS, "définition".encode(), b"ctx")
-        self.assertEqual(secure.decrypt(KEYS, blob, b"ctx").decode(), "définition")
-        self.assertNotEqual(blob, secure.encrypt(KEYS, "définition".encode(), b"ctx"))
-        self.assertEqual(secure.decrypt(KEYS, secure.encrypt(KEYS, b"", b"c"), b"c"), b"")
-        with self.assertRaisesRegex(ValueError, "different keys"):
-            secure.decrypt(secure.MWKeys("other", "keys"), blob, b"ctx")
-        with self.assertRaisesRegex(ValueError, "integrity"):
-            secure.decrypt(KEYS, blob, b"moved")
-        tampered = bytearray(blob)
-        tampered[secure.HEADER_SIZE] ^= 1
-        with self.assertRaisesRegex(ValueError, "integrity"):
-            secure.decrypt(KEYS, bytes(tampered), b"ctx")
-        self.assertNotIn("dictionary-test-key", repr(KEYS))
-
-    def test_key_file_environment_and_placeholder(self):
+    def test_fetch_credentials_are_independent(self):
         path = self.data / "keys.json"
-        path.write_text(json.dumps({"dictionary_key": " d1 ", "thesaurus_key": "t1"}))
+        path.write_text(json.dumps({"dictionary_key": " d1 ", "thesaurus_key": "YOUR-THESAURUS-KEY"}))
         clean = {"MEMO_MW_KEYS": str(path), "MW_DICTIONARY_KEY": "", "MW_THESAURUS_KEY": ""}
         with patch.dict("os.environ", clean):
-            self.assertEqual(tuple(secure.load_keys()), ("d1", "t1"))
+            self.assertEqual(mw.api_keys(("collegiate",)), {"collegiate": "d1"})
+            with self.assertRaisesRegex(ValueError, "MW_THESAURUS_KEY"):
+                mw.api_keys(("thesaurus",))
             with patch.dict("os.environ", {"MW_THESAURUS_KEY": "t2"}):
-                self.assertEqual(tuple(secure.load_keys()), ("d1", "t2"))
-                self.assertEqual(tuple(secure.load_keys(path=path)), ("d1", "t1"))
-        with patch.dict("os.environ", {**clean, "MEMO_MW_KEYS": str(self.data / "none.json")}):
-            self.assertIsNone(secure.load_keys())
-            with self.assertRaisesRegex(ValueError, "keys are required"):
-                secure.load_keys(required=True)
-        example = Path(__file__).resolve().parents[1] / "config" / "merriam-webster.example.json"
-        with patch.dict("os.environ", {**clean, "MEMO_MW_KEYS": str(example)}):
-            with self.assertRaisesRegex(ValueError, "placeholder"):
-                secure.load_keys()
+                self.assertEqual(mw.api_keys(("thesaurus",)), {"thesaurus": "t2"})
+                with self.assertRaisesRegex(ValueError, "MW_THESAURUS_KEY"):
+                    mw.api_keys(("thesaurus",), path)
 
-    def test_locked_build_migration_and_rekey(self):
+    def test_migrate_legacy_cache_and_shard_and_rebuild_in_place(self):
+        data = self.data
+        data_path = mw.directory(data) / "a.enc"
+        dataset.atomic_bytes(data_path, LEGACY_SHARD)
+        keys = data / "legacy-keys.json"
+        keys.write_text(json.dumps({"dictionary_key": "dictionary-test-key",
+                                    "thesaurus_key": "thesaurus-test-key"}))
+        wrong_keys = data / "wrong-keys.json"
+        wrong_keys.write_text(json.dumps({"dictionary_key": "other", "thesaurus_key": "keys"}))
         word = {"spellings": ["abate"], "sources": {"gre3000": [1]}, "meanings": [],
                 "pronunciations": [], "relations": [], "comments": ""}
-        dataset.write_shard(self.data / "words" / "a.json", {"abate": word})
-        meaning = {"id": "abate:1", "definition": "make less intense", "source_rows": ["gre3000:1"]}
-        dataset.write_shard(self.data / "local" / "curated" / "a.json",
-                            {"abate": {"meanings": [meaning], "relations": [], "unmatched": {}}})
-        with closing(providers.connect_cache(self.data / "cache.sqlite3")) as cache:
+        dataset.write_shard(data / "words" / "a.json", {"abate": word})
+        with closing(providers.connect_cache(data / "cache.sqlite3")) as cache:
             with cache:
-                cache.execute("INSERT INTO response VALUES ('collegiate', 'abate', 'abate', '[]')")
-            with self.assertRaisesRegex(ValueError, "mw-encrypt"):
-                list(store.snapshot(self.data, keys=KEYS))
-            self.assertEqual(providers.mw_encrypt(cache, self.data, KEYS),
-                             {"responses": 1, "shards": 0, "legacy_shards": 1})
-            self.assertEqual(secure.legacy_shards(self.data), [])
-            on_disk = (self.data / "merriam-webster" / "a.enc").read_bytes()
-            self.assertNotIn(b"intense", on_disk)
+                cache.execute("INSERT INTO response VALUES ('collegiate', 'abate', 'abate', ?)",
+                              (LEGACY_RESPONSE,))
+                cache.execute("INSERT INTO request_log VALUES ('collegiate', 11)")
+            with self.assertRaisesRegex(ValueError, "mw-migrate"):
+                providers.response_for(cache, "collegiate", "abate")
+            with self.assertRaisesRegex(ValueError, "mw-migrate"):
+                list(store.snapshot(data))
+            with self.assertRaisesRegex(ValueError, "original dictionary and thesaurus"):
+                legacy_mw.migrate(cache, data, wrong_keys)
+            self.assertEqual(data_path.read_bytes(), LEGACY_SHARD)
+            self.assertFalse((mw.directory(data) / "a.json").exists())
+            self.assertEqual(legacy_mw.migrate(cache, data, keys),
+                             {"responses": 1, "shards": 1, "archived": 1})
+            self.assertEqual(providers.response_for(cache, "collegiate", "abate")[1], ["similar"])
+            self.assertEqual(cache.execute("SELECT attempted FROM request_log").fetchone()[0], 11)
+            self.assertEqual(legacy_mw.migrate(cache, data), {"responses": 0, "shards": 0, "archived": 0})
 
-            new = secure.MWKeys("new-dictionary", "new-thesaurus")
-            with self.assertRaisesRegex(ValueError, "--from-keys"):
-                providers.mw_encrypt(cache, self.data, new)
-            self.assertEqual(providers.mw_encrypt(cache, self.data, new, KEYS),
-                             {"responses": 1, "shards": 1, "legacy_shards": 0})
-            self.assertEqual(providers.response_for(cache, "collegiate", "abate", new)[1], [])
-        with closing(store.connect(self.data / "study.sqlite3")) as db:
-            locked = store.build(db, self.data)
-            self.assertTrue(locked["merriam_webster"].startswith("locked"))
-            self.assertEqual(store.lookup(db, "abate")["meanings"], [])
-            self.assertEqual(store.build(db, self.data, keys=new)["studyable"], 1)
-            self.assertEqual(store.lookup(db, "abate", new)["meanings"][0]["definition"], "make less intense")
+        self.assertEqual((data / "local" / "merriam-webster-legacy" / "a.enc").read_bytes(), LEGACY_SHARD)
+        self.assertEqual(dataset.load(mw.directory(data) / "a.json")["abate"]["meanings"][0]["definition"],
+                         "make less intense")
+        with closing(store.connect(data / "study.sqlite3")) as db:
+            with db:
+                db.execute("PRAGMA user_version = 1")
+                db.execute("INSERT INTO words VALUES ('abate', ?, 1, '')", (LEGACY_SHARD,))
+                db.execute("INSERT INTO progress VALUES ('abate', 1, 2, 1.5, 4.2)")
+                db.execute("INSERT INTO note VALUES ('abate', 'Keep this', '', 1)")
+            self.assertEqual(store.build(db, data)["studyable"], 1)
+            self.assertEqual(store.lookup(db, "abate")["meanings"][0]["definition"], "make less intense")
+            self.assertEqual(store.stats(db, "UTC")["started"], 1)
+            self.assertEqual(store.note_history(db, "abate")["text"], "Keep this")
 
-    def test_retry_after_legacy_shard_was_written(self):
+    def test_plaintext_legacy_shard_can_be_retried_without_keys(self):
         record = {"abate": {"meanings": [], "relations": []}}
         dataset.write_shard(self.data / "local" / "curated" / "a.json", record)
-        secure.write_mw_shard(self.data, "a", record, KEYS)
+        mw.write_curated(mw.directory(self.data) / "a.json", record)
         with closing(providers.connect_cache(self.data / "cache.sqlite3")) as cache:
-            self.assertEqual(providers.mw_encrypt(cache, self.data, KEYS)["legacy_shards"], 1)
-        self.assertFalse(secure.legacy_shards(self.data))
-        self.assertEqual(secure.read_mw_shard(self.data, "a", KEYS), record)
-
-    def test_rebuild_removes_legacy_study_text_and_keeps_progress(self):
-        db_path = self.data / "study.sqlite3"
-        word = {"spellings": ["abate"], "sources": {"gre3000": [1]}, "meanings": [],
-                "pronunciations": [], "relations": [], "comments": ""}
-        dataset.write_shard(self.data / "words" / "a.json", {"abate": word})
-        secret = "A legacy private definition."
-        record = {"meanings": [{"id": "one", "definition": secret, "source_rows": ["gre3000:1"]}],
-                  "relations": [{"kind": "synonym", "word": "private-target"}]}
-        secure.write_mw_shard(self.data, "a", {"abate": record}, KEYS)
-        with closing(store.connect(db_path)) as db:
-            with db:
-                db.execute("INSERT INTO words VALUES ('abate', ?, 1, '')", (json.dumps(record),))
-                db.execute("INSERT INTO edge VALUES ('abate', 'private-target', 'synonym')")
-                db.execute("INSERT INTO progress VALUES ('abate', 1, 2, 1.5, 4.2)")
-        self.assertIn(secret.encode(), db_path.read_bytes())
-        with closing(store.connect(db_path)) as db:
-            store.build(db, self.data, keys=KEYS)
-            self.assertEqual(store.lookup(db, "abate", KEYS)["meanings"][0]["definition"], secret)
-            self.assertEqual(store.stats(db, "UTC")["started"], 1)
-            store.build(db, self.data)
-            self.assertEqual(store.stats(db, "UTC")["started"], 1)
-            self.assertIsNone(store.prompt(db, 10, "UTC"))
-        self.assertNotIn(secret.encode(), db_path.read_bytes())
-        self.assertNotIn(b"private-target", db_path.read_bytes())
+            self.assertEqual(legacy_mw.migrate(cache, self.data)["archived"], 1)
+        self.assertEqual(mw.curated(self.data), record)
 
     def test_macos_metadata_files_are_ignored(self):
         dataset.write_shard(self.data / "words" / "a.json", {"abate": {}})

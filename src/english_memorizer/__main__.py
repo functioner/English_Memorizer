@@ -9,7 +9,7 @@ from contextlib import closing, nullcontext
 from pathlib import Path
 from zoneinfo import ZoneInfoNotFoundError
 
-from . import headwords, providers, secure, store
+from . import headwords, merriam_webster, providers, store
 from .dataset import DATA, ROOT, key, load, seed, shards, write_lock
 from .schedule import RATINGS
 
@@ -67,10 +67,8 @@ def parser():
     cmd.add_argument("file", type=Path)
     commands.add_parser("pronunciations", help="write IPA and audio URLs from cached Oxford data")
 
-    cmd = commands.add_parser("mw-encrypt", help="encrypt plaintext Merriam-Webster data or re-encrypt it "
-                              "after changing keys")
-    cmd.add_argument("--from-keys", type=Path, metavar="FILE",
-                     help="JSON key file with the previous Merriam-Webster keys")
+    cmd = commands.add_parser("mw-migrate", help="convert legacy Merriam-Webster data to readable JSON")
+    cmd.add_argument("--from-keys", type=Path, metavar="FILE", help="key file used for legacy encrypted data")
 
     cmd = commands.add_parser("audit", help="count unfinished or unavailable enrichment")
     cmd.add_argument("--sample", type=at_least(0), default=10)
@@ -132,9 +130,6 @@ def enrichment(args):
     requested = args.word if args.command == "fetch" else getattr(args, "words", None)
     cache = args.data / "local" / "responses.sqlite3"
     guard = nullcontext() if args.command == "candidates" else write_lock(args.data)
-    needs_keys = args.command in ("candidates", "curate") or (
-        args.command == "fetch" and args.provider in providers.MW_PROVIDERS)
-    keys = secure.load_keys(required=True) if needs_keys else None
     with guard, closing(providers.connect_cache(cache)) as db:
         words, selected = checked_words(args.data, requested)
         variants = {form for record in words.values()
@@ -150,7 +145,7 @@ def enrichment(args):
             is_mw = args.provider in ("collegiate", "thesaurus")
             daily = args.daily_limit if args.daily_limit is not None else (1000 if is_mw else 100)
             return providers.fetch(db, args.provider, selected, args.limit, daily,
-                                   args.query, args.refresh or args.query is not None, keys)
+                                   args.query, args.refresh or args.query is not None)
         if args.command == "candidates":
             if args.pending and args.words:
                 raise ValueError("Choose either explicit words or --pending")
@@ -161,21 +156,21 @@ def enrichment(args):
                     "SELECT word FROM response WHERE provider = ?", (provider,)
                 )} for provider in ("collegiate", "thesaurus")}
                 selected = [
-                    word for word, record in store.snapshot(args.data, keys=keys)
+                    word for word, record in store.snapshot(args.data)
                     if word in fetched["collegiate"] and (
                         record["pending_source_rows"] or
                         (word in fetched["thesaurus"] and not record.get("thesaurus_reviewed"))
                     )
                 ][:args.pending]
             evidence = shards(args.data / "local" / "evidence")
-            return [providers.candidates(db, args.data, word, words[word], keys, evidence) for word in selected]
+            curated = merriam_webster.curated(args.data)
+            return [providers.candidates(db, args.data, word, words[word], evidence, curated) for word in selected]
         if args.command == "curate":
-            return {"words_written": providers.curate(db, args.data, words, load(args.file), keys)}
+            return {"words_written": providers.curate(db, args.data, words, load(args.file))}
         return {"words_written": providers.save_pronunciations(db, args.data, [*selected, *sorted(variants)])}
 
 
 def study(db, args):
-    keys = secure.load_keys()
     for _ in range(args.limit):
         card = store.prompt(db, args.new_limit, args.tz)
         if not card:
@@ -191,7 +186,7 @@ def study(db, args):
             break
         if rating == "quit":
             break
-        result = store.answer(db, card["token"], rating, keys=keys)
+        result = store.answer(db, card["token"], rating)
         entry = result["entry"]
         for sense in entry["meanings"]:
             print(f"  {sense['part_of_speech']}: {sense['definition']}")
@@ -225,16 +220,15 @@ def execute(args):
         if args.cached and cache.is_file():
             with closing(providers.connect_cache(cache)) as db:
                 result["cached_dictionary_misses"] = providers.cached_misses(
-                    db, headwords.read_rules(args.data), args.word, args.include_reviewed, secure.load_keys())
+                    db, headwords.read_rules(args.data), args.word, args.include_reviewed)
         return result
     if command == "audit":
-        return store.audit(args.data, args.sample, secure.load_keys())
-    if command == "mw-encrypt":
-        keys = secure.load_keys(required=True)
-        old = secure.load_keys(path=args.from_keys) if args.from_keys else None
+        return store.audit(args.data, args.sample)
+    if command == "mw-migrate":
+        from . import legacy_mw
         with write_lock(args.data), closing(
                 providers.connect_cache(args.data / "local" / "responses.sqlite3")) as db:
-            return providers.mw_encrypt(db, args.data, keys, old)
+            return legacy_mw.migrate(db, args.data, args.from_keys)
     if command in ("fetch", "candidates", "curate", "pronunciations"):
         return enrichment(args)
     if command != "build" and not args.db.is_file():
@@ -242,11 +236,7 @@ def execute(args):
     with closing(store.connect(args.db)) as db:
         if command == "build":
             with write_lock(args.data):
-                result = store.build(db, args.data, args.source_fallback, secure.load_keys())
-            if result["merriam_webster"].startswith("locked"):
-                print("Warning: encrypted Merriam-Webster entries were skipped because the keys "
-                      "are not configured.", file=sys.stderr)
-            return result
+                return store.build(db, args.data, args.source_fallback)
         if command == "stats":
             stats = store.stats(db, args.tz)
             if store.headwords_changed(db, args.data):
@@ -256,7 +246,7 @@ def execute(args):
             raise ValueError("Vocabulary sources or headword decisions changed. Rebuild the same study database "
                              "to apply them and keep progress.")
         if command in ("next", "answer", "study", "show", "links"):
-            if db.execute("PRAGMA user_version").fetchone()[0] == 0:
+            if db.execute("PRAGMA user_version").fetchone()[0] < store.STUDY_VERSION:
                 raise ValueError("Build the SQLite database with this version before studying or looking up words. "
                                  "Rebuild the same database to keep review history and comments.")
         if command == "next":
@@ -272,7 +262,7 @@ def execute(args):
                 reason = "nothing_due"
             return {"prompt": None, "reason": reason, "stats": stats}
         if command == "answer":
-            return store.answer(db, args.token, args.rating, keys=secure.load_keys())
+            return store.answer(db, args.token, args.rating)
         if command == "study":
             return study(db, args)
         if command == "export-notes":
@@ -280,9 +270,9 @@ def execute(args):
                 return store.export_notes(db, args.data)
         word = key(args.word)
         if command == "show":
-            return store.lookup(db, word, secure.load_keys())
+            return store.lookup(db, word)
         if command == "links":
-            return store.links(db, word, secure.load_keys())
+            return store.links(db, word)
         if command == "notes":
             return store.note_history(db, word)
         return store.edit_note(db, word, sys.stdin.read() if args.stdin else args.text,

@@ -10,7 +10,7 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import quote, urlencode
 from urllib.request import Request, urlopen
 
-from . import secure
+from . import merriam_webster as mw
 from .dataset import bucket, dump, https_context, key, load, network_error, shards, source_refs, wordlist_refs, write_shard
 
 PROVIDERS = ("collegiate", "thesaurus", "en-gb", "en-us")
@@ -38,12 +38,11 @@ def connect_cache(path):
     return db
 
 
-def request_settings(provider, keys=None):
+def request_settings(provider):
     if provider in MW_PROVIDERS:
-        if keys is None:
-            raise ValueError("Merriam-Webster keys are required")
+        key_value = mw.api_keys((provider,))[provider]
         base = f"https://www.dictionaryapi.com/api/v3/references/{provider}/json/"
-        return base, {"key": keys.key_for(provider)}, {}
+        return base, {"key": key_value}, {}
     if not all(os.environ.get(name) for name in ("OXFORD_APP_ID", "OXFORD_APP_KEY")):
         raise ValueError("Set OXFORD_APP_ID and OXFORD_APP_KEY")
     return f"https://od-api.oxforddictionaries.com/api/v2/words/{provider}", {}, {
@@ -65,27 +64,19 @@ def reserve(db, provider, daily_limit):
     return True
 
 
-def response_context(provider, word):
-    return f"response/{provider}/{word}".encode()
-
-
-def save_response(db, provider, word, lookup, body, keys=None):
-    """Cache a response; Merriam-Webster bodies are encrypted with the MW keys."""
-    text = dump(body)
-    if provider in MW_PROVIDERS:
-        if keys is None:
-            raise ValueError("Merriam-Webster keys are required")
-        stored = secure.encrypt(keys, text.encode("utf-8"), response_context(provider, word))
-    else:
-        stored = text
+def save_response(db, provider, word, lookup, body):
     with db:
-        db.execute("INSERT OR REPLACE INTO response VALUES (?, ?, ?, ?)", (provider, word, lookup, stored))
+        db.execute("INSERT OR REPLACE INTO response VALUES (?, ?, ?, ?)", (provider, word, lookup, dump(body)))
 
 
-def fetch(db, provider, words, limit, daily_limit, query=None, refresh=False, keys=None):
+def fetch(db, provider, words, limit, daily_limit, query=None, refresh=False):
     if query is not None and len(words) != 1:
         raise ValueError("--query requires exactly one lookup")
-    base, params, auth = request_settings(provider, keys)
+    if provider in MW_PROVIDERS and db.execute(
+        "SELECT 1 FROM response WHERE provider = ? AND typeof(body) = 'blob' LIMIT 1", (provider,)
+    ).fetchone():
+        raise ValueError(f"Legacy cached responses are present. {mw.MIGRATE}")
+    base, params, auth = request_settings(provider)
     report = {"provider": provider, "attempted": 0, "saved": 0, "missing": 0}
     for word in words:
         if not refresh and db.execute(
@@ -120,7 +111,7 @@ def fetch(db, provider, words, limit, daily_limit, query=None, refresh=False, ke
         except (URLError, TimeoutError, ValueError) as exc:
             raise ValueError(f"{provider} request failed for {word!r} ({network_error(exc)}). "
                              "Saved work can be resumed.") from None
-        save_response(db, provider, word, lookup, body, keys)
+        save_response(db, provider, word, lookup, body)
         report["saved"] += 1
         if not (body["results"] if isinstance(body, dict)
                 else any(isinstance(item, dict) for item in body)):
@@ -128,23 +119,19 @@ def fetch(db, provider, words, limit, daily_limit, query=None, refresh=False, ke
     return report
 
 
-def decode_body(provider, word, stored, keys=None):
-    if secure.is_encrypted(stored):
-        if keys is None:
-            raise ValueError("Merriam-Webster keys are required to read cached responses")
-        stored = secure.decrypt(keys, stored, response_context(provider, word))
-    elif provider in MW_PROVIDERS:
-        raise ValueError("Plaintext Merriam-Webster responses found. Run `./memo mw-encrypt`.")
+def decode_body(stored):
+    if isinstance(stored, bytes):
+        raise ValueError(f"This cached response uses the legacy format. {mw.MIGRATE}")
     return json.loads(stored)
 
 
-def response_for(db, provider, word, keys=None):
+def response_for(db, provider, word):
     row = db.execute("SELECT query, body FROM response WHERE provider = ? AND word = ?",
                      (provider, word)).fetchone()
-    return (row["query"], decode_body(provider, word, row["body"], keys)) if row else (word, None)
+    return (row["query"], decode_body(row["body"])) if row else (word, None)
 
 
-def cached_misses(db, rules, word, include_reviewed, keys):
+def cached_misses(db, rules, word, include_reviewed):
     selected = key(word) if word is not None else None
     result = []
     for row in db.execute("SELECT * FROM response WHERE provider = 'collegiate' ORDER BY word"):
@@ -153,7 +140,7 @@ def cached_misses(db, rules, word, include_reviewed, keys):
             continue
         if selected is None and not include_reviewed and term in rules:
             continue
-        body = decode_body("collegiate", term, row["body"], keys)
+        body = decode_body(row["body"])
         if not mw_candidates(body, row["query"]):
             result.append({"word": term, "lookup": row["query"],
                            "suggestions": [item for item in body if isinstance(item, str)]})
@@ -283,9 +270,11 @@ def oxford_pronunciations(body, dialect):
     return records
 
 
-def candidates(db, data, word, record, keys, evidence=None):
+def candidates(db, data, word, record, evidence=None, curated=None):
     if evidence is None:
         evidence = shards(data / "local" / "evidence")
+    if curated is None:
+        curated = mw.curated(data)
     forms = record.get("headword_forms", {})
     result = {"word": word, "source_rows": sorted(source_refs(record)),
               "headword_only_source_rows": sorted(wordlist_refs(record)),
@@ -294,14 +283,14 @@ def candidates(db, data, word, record, keys, evidence=None):
                   for ref, details in evidence.get(form, {}).items()
               }}
     for provider in MW_PROVIDERS:
-        lookup, body = response_for(db, provider, word, keys)
+        lookup, body = response_for(db, provider, word)
         result[provider] = {
             "lookup": lookup, "fetched": body is not None,
             "senses": mw_candidates(body, lookup),
             "suggestions": [item for item in body or [] if isinstance(item, str)],
         }
         for form, rule in forms.items():
-            form_lookup, form_body = response_for(db, provider, form, keys)
+            form_lookup, form_body = response_for(db, provider, form)
             if form_body is None:
                 continue
             previous_lookup = result[provider].setdefault("form_lookups", {})
@@ -312,13 +301,10 @@ def candidates(db, data, word, record, keys, evidence=None):
             if rule["kind"] == "variant" or key(form_lookup) == word:
                 for ident, sense in mw_candidates(form_body, form_lookup).items():
                     result[provider]["senses"].setdefault(ident, {**sense, "lookup_form": form})
-    if secure.legacy_shards(data):
-        raise ValueError("Plaintext Merriam-Webster data found in local/curated. Run `./memo mw-encrypt`.")
-    previous = secure.read_mw_shard(data, bucket(word), keys).get(word)
-    if previous:
+    if previous := curated.get(word):
         result["previous_decision"] = previous.get("decision")
     for form in forms:
-        old = secure.read_mw_shard(data, bucket(form), keys).get(form)
+        old = curated.get(form)
         if old and old.get("decision"):
             result.setdefault("previous_form_decisions", {})[form] = old["decision"]
     return result
@@ -344,15 +330,16 @@ def save_pronunciations(db, data, words):
     return sum(map(len, groups.values()))
 
 
-def curate(db, data, words, decisions, keys):
+def curate(db, data, words, decisions):
     groups = {}
     evidence = shards(data / "local" / "evidence")
+    curated = mw.curated(data)
     for word, decision in decisions.items():
         if word not in words:
             raise ValueError(f"Unknown headword {word!r}")
         if not isinstance(decision, dict) or set(decision) - {"rows", "thesaurus", "unmatched"}:
             raise ValueError(f"{word}: expected rows, thesaurus and optional unmatched mappings")
-        available = candidates(db, data, word, words[word], keys, evidence)
+        available = candidates(db, data, word, words[word], evidence, curated)
         dictionary = available["collegiate"]["senses"]
         thesaurus = available["thesaurus"]["senses"]
         rows = decision.get("rows", {})
@@ -388,75 +375,12 @@ def curate(db, data, words, decisions, keys):
             )
         letter = bucket(word)
         if letter not in groups:
-            groups[letter] = secure.read_mw_shard(data, letter, keys)
+            groups[letter] = {term: record for term, record in curated.items() if bucket(term) == letter}
         groups[letter][word] = {
             "meanings": meanings, "relations": relations, "unmatched": gaps,
             "thesaurus_reviewed": "thesaurus" in decision and available["thesaurus"]["fetched"],
             "decision": decision,
         }
     for letter, group in groups.items():
-        secure.write_mw_shard(data, letter, group, keys)
+        mw.write_curated(mw.directory(data) / f"{letter}.json", group)
     return len(decisions)
-
-
-def mw_encrypt(db, data, keys, old_keys=None):
-    """Encrypt legacy plaintext MW data and re-encrypt data made with old keys."""
-    current = secure.key_id(keys)
-    report = {"responses": 0, "shards": 0, "legacy_shards": 0}
-
-    def readable(blob, context):
-        if secure.blob_key_id(blob) == current:
-            secure.decrypt(keys, blob, context)
-            return None
-        if old_keys is None or secure.blob_key_id(blob) != secure.key_id(old_keys):
-            raise ValueError("Data encrypted with other keys. Pass --from-keys with the keys that made it.")
-        return secure.decrypt(old_keys, blob, context)
-
-    # Validate and prepare shards before changing the response cache. A retry
-    # can finish after an interruption between atomically written files.
-    updates = {}
-    for path in secure.shard_paths(secure.mw_dir(data), secure.SUFFIX):
-        plain = readable(path.read_bytes(), secure.shard_context(path.stem))
-        if plain is not None:
-            updates[path.stem] = json.loads(plain)
-            report["shards"] += 1
-    legacy_paths = secure.legacy_shards(data)
-    for path in legacy_paths:
-        legacy = load(path)
-        merged = updates.get(path.stem)
-        if merged is None:
-            merged = secure.read_mw_shard(data, path.stem, keys)
-        clash = sorted(word for word in merged.keys() & legacy.keys() if merged[word] != legacy[word])
-        if clash:
-            raise ValueError(f"{path}: conflicting words in encrypted data: {', '.join(clash[:5])}")
-        updates[path.stem] = {**merged, **legacy}
-        report["legacy_shards"] += 1
-
-    had_plaintext = False
-    with db:
-        db.execute("BEGIN IMMEDIATE")
-        rows = db.execute("SELECT provider, word, body FROM response WHERE provider IN (?, ?)",
-                          MW_PROVIDERS).fetchall()
-        for row in rows:
-            context = response_context(row["provider"], row["word"])
-            if secure.is_encrypted(row["body"]):
-                plain = readable(row["body"], context)
-                if plain is None:
-                    continue
-            else:
-                had_plaintext = True
-                body = row["body"]
-                plain = body.encode("utf-8") if isinstance(body, str) else bytes(body)
-                json.loads(plain)
-            db.execute("UPDATE response SET body = ? WHERE provider = ? AND word = ?",
-                       (secure.encrypt(keys, plain, context), row["provider"], row["word"]))
-            report["responses"] += 1
-
-    if had_plaintext:
-        db.execute("VACUUM")
-    db.execute("PRAGMA wal_checkpoint(TRUNCATE)")
-    for letter, records in updates.items():
-        secure.write_mw_shard(data, letter, records, keys)
-    for path in legacy_paths:
-        path.unlink()
-    return report
