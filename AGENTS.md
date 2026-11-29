@@ -1,5 +1,24 @@
 # English Memorizer
 
+## Git commits
+
+ChatGPT and Codex may create local Git commits for completed changes they make
+in this repository. Review the diff, run the relevant checks, and stage only
+files that belong to the task. Keep commits focused and report their hashes.
+Keep credentials and ignored local data out of commits. Push or rewrite
+history only when the learner explicitly requests it.
+
+Use `Codex <codex@local.invalid>` as the committer identity. Use the same author
+identity for Codex-authored changes unless the learner specifies another author.
+Set the identity for the commit command so the learner's Git configuration
+stays intact.
+
+```sh
+GIT_AUTHOR_NAME=Codex GIT_AUTHOR_EMAIL=codex@local.invalid \
+GIT_COMMITTER_NAME=Codex GIT_COMMITTER_EMAIL=codex@local.invalid \
+git commit -m "Describe the change"
+```
+
 ## Run daily study in Codex
 
 When the learner says “Start my daily vocabulary review,” “Review my words,” or asks
@@ -63,5 +82,10 @@ or decision to keep both words. Leave ambiguous entries unresolved. Use the
 canonical headword for fetch and curation and preserve every applicable source row.
 If decisions change, rebuild the same study database with its usual fallback option
 before resuming study.
+
+When `candidates` shows Xatta-Trone spelling-only rows, use the gloss-bearing
+sources to scope meanings if available. For a spelling-only headword, use a
+single such row to anchor its common dictionary senses. The rest remain attached
+as provenance.
 
 Read [the dataset guide](docs/dataset.md). Use `candidates` to compare the pinned GRE glosses and examples with Merriam-Webster candidate senses. Align by meaning and part of speech and check each sense in a multi-meaning row. Preserve prior correct choices when revising a decision. Use `unmatched` with a reason where a source sense remains uncovered. Keep pronunciation variants tied to their provider dialects. Keep provider responses and licensed data in the ignored local directory. Merriam-Webster data is stored only in encrypted form. Never print, copy, or commit `config/merriam-webster.json` or the key values, and never write decrypted Merriam-Webster output to tracked files.
