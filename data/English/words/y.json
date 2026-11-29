@@ -1,13 +1,17 @@
 {
   "yacht": {"spellings": ["yacht"], "sources": {"zhang": [2774]}, "meanings": [], "pronunciations": [], "relations": [], "comments": ""},
+  "yardstick": {"spellings": ["yardstick"], "sources": {"fojiao": [2577]}, "meanings": [], "pronunciations": [], "relations": [], "comments": ""},
   "yarn": {"spellings": ["yarn"], "sources": {"zhang": [6022]}, "meanings": [], "pronunciations": [], "relations": [], "comments": ""},
   "yaw": {"spellings": ["yaw"], "sources": {"zhang": [5743]}, "meanings": [], "pronunciations": [], "relations": [], "comments": ""},
   "yawn": {"spellings": ["yawn"], "sources": {"zhang": [4996]}, "meanings": [], "pronunciations": [], "relations": [], "comments": ""},
-  "yearn": {"spellings": ["yearn"], "sources": {"zhang": [3905]}, "meanings": [], "pronunciations": [], "relations": [], "comments": ""},
+  "yearling": {"spellings": ["yearling"], "sources": {"xatta_5000": [4927], "xatta_combined": [9550]}, "meanings": [], "pronunciations": [], "relations": [], "comments": ""},
+  "yearn": {"spellings": ["yearn"], "sources": {"zhang": [3905], "fojiao": [2578]}, "meanings": [], "pronunciations": [], "relations": [], "comments": ""},
   "yeast": {"spellings": ["yeast"], "sources": {"zhang": [314]}, "meanings": [], "pronunciations": [], "relations": [], "comments": ""},
-  "yeoman": {"spellings": ["yeoman"], "sources": {"zhang": [1904]}, "meanings": [], "pronunciations": [], "relations": [], "comments": ""},
+  "yen": {"spellings": ["yen"], "sources": {"fojiao": [2579], "xatta_gre4700": [4677], "xatta_combined": [9551], "barrons_anki": [1541404964381], "barrons_quiz": [4734]}, "meanings": [], "pronunciations": [], "relations": [], "comments": ""},
+  "yeoman": {"spellings": ["yeoman"], "sources": {"zhang": [1904], "xatta_5000_gre": [4987], "xatta_vocabulary1000": [457], "xatta_gre4700": [4678], "xatta_combined": [9552], "barrons_anki": [1541404964382], "barrons_quiz": [4735]}, "meanings": [], "pronunciations": [], "relations": [], "comments": ""},
+  "yield": {"spellings": ["yield"], "sources": {"fojiao": [2580], "xatta_gregmat": [494], "xatta_5000_gre": [4988], "xatta_vocabulary1000": [52], "xatta_gre4700": [4679], "xatta_combined": [9553], "barrons_anki": [1541404964383, 1541404964384], "barrons_quiz": [4736]}, "meanings": [], "pronunciations": [], "relations": [], "comments": ""},
   "yielding": {"spellings": ["yielding"], "sources": {"zhang": [3475]}, "meanings": [], "pronunciations": [], "relations": [], "comments": ""},
-  "yoke": {"spellings": ["yoke"], "sources": {"gre3000": [2692], "zhang": [5725]}, "meanings": [], "pronunciations": [], "relations": [], "comments": ""},
-  "yokel": {"spellings": ["yokel"], "sources": {"gre3000": [2693], "zhang": [1818]}, "meanings": [], "pronunciations": [], "relations": [], "comments": ""},
-  "yore": {"spellings": ["yore"], "sources": {"zhang": [3647]}, "meanings": [], "pronunciations": [], "relations": [], "comments": ""}
+  "yoke": {"spellings": ["yoke"], "sources": {"gre3000": [2692], "zhang": [5725], "xatta_gre3000": [3012], "xatta_5000_gre": [4989], "xatta_manhattan": [931], "xatta_gre4700": [4680], "xatta_combined": [9554], "barrons_anki": [1541404964385], "barrons_quiz": [4737]}, "meanings": [], "pronunciations": [], "relations": [], "comments": ""},
+  "yokel": {"spellings": ["yokel"], "sources": {"gre3000": [2693], "zhang": [1818], "xatta_gre3000": [3013], "xatta_5000_gre": [4990], "xatta_gre4700": [4681], "xatta_combined": [9555], "barrons_anki": [1541404964386], "barrons_quiz": [4738]}, "meanings": [], "pronunciations": [], "relations": [], "comments": ""},
+  "yore": {"spellings": ["yore"], "sources": {"zhang": [3647], "fojiao": [2581], "xatta_5000_gre": [4991], "xatta_gre4700": [4682], "xatta_combined": [9556], "barrons_anki": [1541404964387], "barrons_quiz": [4739]}, "meanings": [], "pronunciations": [], "relations": [], "comments": ""}
 }

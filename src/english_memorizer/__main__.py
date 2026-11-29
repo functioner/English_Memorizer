@@ -33,8 +33,8 @@ def parser():
                      help="IANA timezone for daily counts (default UTC)")
     commands = cli.add_subparsers(required=True, dest="command")
 
-    cmd = commands.add_parser("seed", help="rebuild source evidence from the three pinned GRE inputs")
-    cmd.add_argument("--from-dir", type=Path, help="use exact upstream CSV basenames in this directory")
+    cmd = commands.add_parser("seed", help="rebuild source evidence from the pinned GRE inputs")
+    cmd.add_argument("--from-dir", type=Path, help="use a local directory with the original CSVs and Barron's APKG")
 
     cmd = commands.add_parser("headwords", help="audit and resolve spelling issues")
     actions = cmd.add_subparsers(required=True, dest="headword_action")
@@ -253,7 +253,8 @@ def execute(args):
                 stats["headword_rebuild_needed"] = True
             return stats
         if store.headwords_changed(db, args.data):
-            raise ValueError("Headword decisions changed. Rebuild the same study database to apply them and keep progress.")
+            raise ValueError("Vocabulary sources or headword decisions changed. Rebuild the same study database "
+                             "to apply them and keep progress.")
         if command in ("next", "answer", "study", "show", "links"):
             if db.execute("PRAGMA user_version").fetchone()[0] == 0:
                 raise ValueError("Build the SQLite database with this version before studying or looking up words. "

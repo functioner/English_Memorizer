@@ -14,7 +14,8 @@ The database retains your reviews and any unanswered prompt.
 
 If no study database is ready, Codex builds it from the curated dataset or the
 original GRE glosses. The GRE fallback uses the pinned source files and works without
-dictionary API credentials. Enrichment is a separate action.
+dictionary API credentials. Cards from spelling-only lists need a curated meaning
+before they enter the review queue. Enrichment is a separate action.
 
 ## Use the same database from a remote host
 

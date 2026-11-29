@@ -1,12 +1,15 @@
 {
-  "zeal": {"spellings": ["zeal"], "sources": {"gre3000": [2694]}, "meanings": [], "pronunciations": [], "relations": [], "comments": ""},
-  "zealot": {"spellings": ["zealot"], "sources": {"gre3000": [2695]}, "meanings": [], "pronunciations": [], "relations": [], "comments": ""},
+  "zany": {"spellings": ["zany"], "sources": {"xatta_5000_gre": [4992], "xatta_gre4700": [4683], "xatta_combined": [9557], "barrons_anki": [1541404964388], "barrons_quiz": [4741]}, "meanings": [], "pronunciations": [], "relations": [], "comments": ""},
+  "zeal": {"spellings": ["zeal"], "sources": {"gre3000": [2694], "xatta_prepscholar": [357], "xatta_gre3000": [3014], "xatta_5000_gre": [4993], "xatta_manhattan": [448], "xatta_gre4700": [4684], "xatta_combined": [9558], "barrons_anki": [1541404964389], "barrons_quiz": [4742]}, "meanings": [], "pronunciations": [], "relations": [], "comments": ""},
+  "zealot": {"spellings": ["zealot", "Zealot"], "sources": {"gre3000": [2695], "fojiao": [2582], "xatta_barrons333": [549], "xatta_gre3000": [3015], "xatta_5000_gre": [4994], "xatta_5000": [4928], "xatta_vocabulary1000": [927], "xatta_gre4700": [4685], "xatta_combined": [9559], "barrons_anki": [1541404964390], "barrons_quiz": [4743]}, "meanings": [], "pronunciations": [], "relations": [], "comments": ""},
   "zealotry": {"spellings": ["zealotry"], "sources": {"zhang": [7220]}, "meanings": [], "pronunciations": [], "relations": [], "comments": ""},
-  "zeitgeist": {"spellings": ["zeitgeist"], "sources": {"magoosh": [1019]}, "meanings": [], "pronunciations": [], "relations": [], "comments": ""},
-  "zenith": {"spellings": ["zenith"], "sources": {"gre3000": [2696], "zhang": [2926], "magoosh": [1020]}, "meanings": [], "pronunciations": [], "relations": [], "comments": ""},
-  "zephyr": {"spellings": ["zephyr"], "sources": {"zhang": [138]}, "meanings": [], "pronunciations": [], "relations": [], "comments": ""},
-  "zest": {"spellings": ["zest"], "sources": {"zhang": [5287]}, "meanings": [], "pronunciations": [], "relations": [], "comments": ""},
-  "zesty": {"spellings": ["zesty"], "sources": {"gre3000": [2697], "zhang": [3928]}, "meanings": [], "pronunciations": [], "relations": [], "comments": ""},
+  "zealous": {"spellings": ["zealous"], "sources": {"fojiao": [2583], "xatta_gregmat": [360], "xatta_powerscore": [697], "xatta_greenlight": [500], "xatta_5000_gre": [4995], "xatta_combined": [9560]}, "meanings": [], "pronunciations": [], "relations": [], "comments": ""},
+  "zeitgeist": {"spellings": ["zeitgeist"], "sources": {"magoosh": [1019], "xatta_magoosh_advanced": [367], "xatta_magoosh1000": [1066], "xatta_5000": [4929], "xatta_combined": [9561]}, "meanings": [], "pronunciations": [], "relations": [], "comments": ""},
+  "zenith": {"spellings": ["zenith"], "sources": {"gre3000": [2696], "zhang": [2926], "magoosh": [1020], "xatta_gregmat": [870], "xatta_magoosh_basic": [352], "xatta_powerscore": [698], "xatta_magoosh1000": [699], "xatta_gre3000": [3016], "xatta_5000_gre": [4996], "xatta_5000": [4930], "xatta_vocabulary1000": [455], "xatta_manhattan": [449], "xatta_gre4700": [4686], "xatta_combined": [9562], "barrons_anki": [1541404964391], "barrons_quiz": [4744]}, "meanings": [], "pronunciations": [], "relations": [], "comments": ""},
+  "zephyr": {"spellings": ["zephyr"], "sources": {"zhang": [138], "xatta_powerscore": [699], "xatta_5000_gre": [4997], "xatta_5000": [4931], "xatta_vocabulary1000": [933], "xatta_gre4700": [4687], "xatta_combined": [9563], "barrons_anki": [1541404964392], "barrons_quiz": [4745]}, "meanings": [], "pronunciations": [], "relations": [], "comments": ""},
+  "zest": {"spellings": ["zest"], "sources": {"zhang": [5287], "xatta_5000_gre": [4998], "xatta_gre4700": [4688], "xatta_combined": [9564], "barrons_quiz": [4746]}, "meanings": [], "pronunciations": [], "relations": [], "comments": ""},
+  "zesty": {"spellings": ["zesty"], "sources": {"gre3000": [2697], "zhang": [3928], "xatta_gre3000": [3017], "xatta_combined": [9565]}, "meanings": [], "pronunciations": [], "relations": [], "comments": ""},
   "zigzag": {"spellings": ["zigzag"], "sources": {"zhang": [7536]}, "meanings": [], "pronunciations": [], "relations": [], "comments": ""},
+  "zodiac": {"spellings": ["zodiac"], "sources": {"xatta_5000": [4932], "xatta_combined": [9566]}, "meanings": [], "pronunciations": [], "relations": [], "comments": ""},
   "zone": {"spellings": ["zone"], "sources": {"zhang": [5314, 5438]}, "meanings": [], "pronunciations": [], "relations": [], "comments": ""}
 }

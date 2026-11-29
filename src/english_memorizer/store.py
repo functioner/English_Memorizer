@@ -10,8 +10,7 @@ from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
 
 from . import headwords, secure
-from .dataset import atomic_text, bucket, dump, key, load, shards, write_shard
-from .providers import source_refs
+from .dataset import atomic_text, bucket, dump, key, load, shards, source_refs, wordlist_refs, write_shard
 from .schedule import next_review
 
 SCHEMA = """
@@ -123,13 +122,19 @@ def snapshot(data, fallback=False, keys=None, catalog=None):
                     for variants in pronunciation.get(form, {}).values() for variant in variants
                 )
         covered = {ref for meaning in record["meanings"] for ref in meaning["source_rows"]}
-        record["pending_source_rows"] = sorted(
-            source_refs(record) - covered - record.get("unmatched", {}).keys()
-        )
+        handled = covered | set(record.get("unmatched", {}))
+        refs = source_refs(record)
+        wordlist = wordlist_refs(record)
+        scoped = refs - wordlist
+        # A spelling-only appearance can establish a study card, but it does not
+        # require more senses when another source already scopes the headword.
+        pending = scoped - handled if scoped else (set() if wordlist & handled else wordlist)
+        record["pending_source_rows"] = sorted(pending)
         if fallback:
             record["source_glosses"] = {
                 ref: details for form in (word, *forms) for ref, details in evidence.get(form, {}).items()
-                if ref not in covered or ref in record.get("unmatched", {})
+                if details.get("gloss", "").strip()
+                and (ref not in covered or ref in record.get("unmatched", {}))
             }
         yield word, record
 
@@ -245,7 +250,7 @@ def build(db, data, fallback=False, keys=None):
             ready_count += ready
         update_aliases(db, raw, rules)
         db.execute("DELETE FROM pending WHERE word NOT IN (SELECT word FROM words WHERE ready = 1)")
-        db.execute("INSERT OR REPLACE INTO headword_config VALUES (1, ?)", (rules_digest(rules),))
+        db.execute("INSERT OR REPLACE INTO headword_config VALUES (1, ?)", (vocabulary_digest(data, rules),))
     if migrate:
         db.execute("VACUUM")
         db.execute("PRAGMA user_version = 1")
@@ -253,14 +258,16 @@ def build(db, data, fallback=False, keys=None):
     return {"words": count, "studyable": ready_count, "merriam_webster": mw_status(data, keys)}
 
 
-def rules_digest(rules):
-    return hashlib.sha256(json.dumps(rules, sort_keys=True).encode()).hexdigest()
+def vocabulary_digest(data, rules):
+    manifest = data / "sources.json"
+    snapshot = [rules, load(manifest) if manifest.exists() else None]
+    return hashlib.sha256(json.dumps(snapshot, sort_keys=True).encode()).hexdigest()
 
 
 def headwords_changed(db, data):
     recorded = db.execute("SELECT digest FROM headword_config WHERE slot = 1").fetchone()
     rules = headwords.read_rules(data)
-    return (recorded["digest"] != rules_digest(rules)) if recorded else bool(rules)
+    return (recorded["digest"] != vocabulary_digest(data, rules)) if recorded else bool(rules)
 
 
 def resolve_word(db, word):

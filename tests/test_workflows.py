@@ -1,12 +1,15 @@
+import io
 import json
+import sqlite3
 import tempfile
 import unittest
 from contextlib import closing
 from pathlib import Path
 from unittest.mock import patch
 from urllib.error import HTTPError
+from zipfile import ZipFile
 
-from english_memorizer import dataset, headwords, providers, secure, store
+from english_memorizer import anki, dataset, headwords, providers, secure, store
 from english_memorizer.__main__ import checked_words
 
 KEYS = secure.MWKeys("dictionary-test-key", "thesaurus-test-key")
@@ -206,6 +209,33 @@ class Workflows(unittest.TestCase):
         headwords.write_decision(self.data, "allay", "reset", None, None)
         self.assertEqual(checked_words(self.data, None)[1], ["abating", "allay"])
 
+    def test_spelling_only_rows_need_one_curated_sense_and_never_leak_into_fallback(self):
+        self.words["abate"]["sources"]["xatta_combined"] = [11]
+        self.words["allay"]["sources"] = {"xatta_combined": [12], "xatta_gregmat": [9]}
+        dataset.write_shard(self.data / "words" / "a.json", self.words)
+        dataset.write_shard(self.data / "local" / "evidence" / "a.json", {
+            "abate": {"gre3000:1": {"gloss": "reduce in intensity"},
+                      "xatta_combined:11": {"headword_only": True}},
+            "allay": {"xatta_combined:12": {"headword_only": True},
+                      "xatta_gregmat:9": {"headword_only": True}},
+        })
+        with closing(store.connect(self.data / "study.sqlite3")) as db, closing(
+                providers.connect_cache(self.data / "cache.sqlite3")) as cache:
+            self.assertEqual(store.build(db, self.data, fallback=True)["studyable"], 1)
+            abate = store.lookup(db, "abate")
+            self.assertEqual(abate["pending_source_rows"], ["gre3000:1"])
+            self.assertEqual(set(abate["source_glosses"]), {"gre3000:1"})
+            self.assertEqual(store.lookup(db, "allay")["source_glosses"], {})
+            providers.save_response(cache, "collegiate", "allay", "allay",
+                                    [mw_entry("allay", ["calm down"])], KEYS)
+            candidates = providers.candidates(cache, self.data, "allay", self.words["allay"], KEYS)
+            self.assertEqual(candidates["headword_only_source_rows"], ["xatta_combined:12", "xatta_gregmat:9"])
+            sense, = candidates["collegiate"]["senses"]
+            providers.curate(cache, self.data, self.words, {"allay": {"rows": {"xatta_combined:12": [sense]}}}, KEYS)
+            self.assertEqual(store.build(db, self.data, fallback=True, keys=KEYS)["studyable"], 2)
+            self.assertEqual(store.lookup(db, "allay", KEYS)["pending_source_rows"], [])
+
+
     def test_variant_retains_cached_candidates_and_inherits_curated_sense(self):
         with closing(providers.connect_cache(self.data / "cache.sqlite3")) as cache:
             providers.save_response(cache, "collegiate", "allay", "allay",
@@ -238,6 +268,75 @@ class Workflows(unittest.TestCase):
                 store.build(db, self.data, keys=KEYS)
                 self.assertEqual(store.lookup(db, "abate", KEYS)["meanings"], [])
 
+
+class SourceImport(unittest.TestCase):
+    def test_barrons_quiz_recovers_wrapped_glosses_and_alternate_spellings(self):
+        data = (
+            '"",Barron GRE word list - A,\n'
+            '"aerie(aery,eyrie,eyry)",,nest of a bird,\n'
+            '"",of prey\n'
+            '"",Barron GRE word list - F,\n'
+            '"facade(fa\\c{c}ade)",front of a building\n'
+            'fuss:,make nervous,\n'
+        )
+        records = list(dataset.barrons_quiz_rows(data.encode()))
+        self.assertEqual([(ident, word) for ident, word, _ in records], [
+            (2, "aerie"), (2, "aery"), (2, "eyrie"), (2, "eyry"),
+            (5, "facade"), (5, "façade"), (6, "fuss"),
+        ])
+        self.assertEqual(records[3][2]["gloss"], "nest of a bird of prey")
+        self.assertEqual(records[5][2]["original_headword"], r"facade(fa\c{c}ade)")
+
+    def test_fojiao_metadata_and_xatta_alternatives(self):
+        fojiao = "单词,词性,释义\nList1,,\n abate ,v.,减轻\nList41-43自主背诵,,\nList41,,\nallay,v.,平息"
+        self.assertEqual(list(dataset.gre_cn_rows("fojiao", fojiao.encode("gb18030"))), [
+            (3, "abate", {"gloss": "v. 减轻", "list": "List1"}),
+            (6, "allay", {"gloss": "v. 平息", "list": "List41"}),
+        ])
+        items = list(dataset.xatta_rows("xatta_gre4700", b"entree(entr\\'ee)\n\npass_off\n"))
+        self.assertEqual([(n, word) for n, word, _ in items], [(1, "entree"), (1, "entrée"), (3, "pass off")])
+        self.assertEqual(items[0][2]["original_headword"], "entree(entr\\'ee)")
+
+    def test_anki_note_ids_and_duplicate_senses_survive_package_processing(self):
+        with tempfile.TemporaryDirectory() as directory:
+            collection_path = Path(directory) / anki.COLLECTION
+            with closing(sqlite3.connect(collection_path)) as db, db:
+                db.execute("CREATE TABLE notes(id INTEGER PRIMARY KEY, flds TEXT)")
+                db.executemany("INSERT INTO notes VALUES (?, ?)", [
+                    (12, "attribute (n)\x1fA quality"),
+                    (15, "attribute (v)\x1fAssign to a cause"),
+                    (16, "gloss over\x1fTreat lightly"),
+                ])
+            package = io.BytesIO()
+            with ZipFile(package, "w") as archive:
+                archive.write(collection_path, anki.COLLECTION)
+                archive.writestr("../unrelated", "ignored")
+            items = list(anki.rows(anki.collection_bytes(package.getvalue())))
+            self.assertEqual([(n, word) for n, word, _ in items], [
+                (12, "attribute"), (15, "attribute"), (16, "gloss over"),
+            ])
+            self.assertEqual(items[1][2]["original_headword"], "attribute (v)")
+            self.assertEqual(items[1][2]["gloss"], "Assign to a cause")
+
+    def test_seed_adds_pinned_sources_and_preserves_existing_fields(self):
+        with tempfile.TemporaryDirectory() as directory:
+            data = Path(directory)
+            sample = {"spellings": ["abate"], "sources": {"gre3000": [1]}, "meanings": [],
+                      "pronunciations": [], "relations": [], "comments": "Keep this note."}
+            dataset.write_shard(data / "words" / "a.json", {"abate": sample})
+            old_source = {"sha256": "digest", "records": 1}
+            old = {"revision": dataset.REVISION, "words": 1, "sources": {"gre3000": old_source}}
+            dataset.atomic_text(data / "sources.json", dataset.dump(old))
+            refreshed = {
+                "abate": {**sample, "sources": {"gre3000": [1], "fojiao": [15]}, "comments": ""},
+                "allay": {**sample, "spellings": ["allay"], "sources": {"fojiao": [16]}, "comments": ""},
+            }
+            expanded = {**old, "words": 2, "sources": {**old["sources"], "fojiao": {"records": 2}}}
+            with patch.object(dataset, "read_sources", return_value=(refreshed, {}, expanded)):
+                self.assertEqual(dataset.seed(data, None), expanded)
+            updated = dataset.shards(data / "words")
+            self.assertEqual(updated["abate"]["comments"], "Keep this note.")
+            self.assertEqual(updated["abate"]["sources"], {"gre3000": [1], "fojiao": [15]})
 
 class Encryption(unittest.TestCase):
     def setUp(self):

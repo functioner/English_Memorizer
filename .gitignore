@@ -5,6 +5,7 @@ __pycache__/
 *.db-journal
 *.db-wal
 *.db-shm
+*.apkg
 .env
 /state/
 /data/English/local/

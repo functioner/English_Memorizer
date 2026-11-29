@@ -1,6 +1,6 @@
 # English Memorizer
 
-A local GRE vocabulary dataset and spaced-repetition tool. The checked-in dataset preserves **8,216 source headwords** from the three GRE-CN lists. Reviewed spelling decisions give **8,211 study headwords** while keeping the original source references. The tool needs only Python 3.9 or newer and its standard library, so it runs unchanged on Ubuntu and macOS.
+A local GRE vocabulary dataset and spaced-repetition tool. The checked-in dataset preserves **12,075 source headwords** from GRE-CN, the Xatta-Trone collection, and two Barron’s lists. Reviewed spelling decisions give **12,070 study headwords** while keeping the original source references. The tool needs only Python 3.9 or newer and its standard library, so it runs unchanged on Ubuntu and macOS.
 
 ## Start studying in Codex
 
@@ -18,8 +18,9 @@ For direct terminal use, the equivalent first-time setup is:
 ./memo study
 ```
 
-`seed` downloads three pinned CSV files. For offline setup, download them elsewhere
-and use `./memo seed --from-dir /path/to/csvs` with the upstream filenames. Use
+`seed` downloads the pinned CSVs and Barron’s Anki package. For offline setup,
+use the [source layout](docs/dataset.md#rebuild-from-local-inputs) with `./memo seed --from-dir`.
+Words whose only sources are spelling lists become studyable after dictionary curation. Use
 `./memo build` to study only curated entries. Rebuilding the same database preserves
 reviews and comments. Set `MEMO_TZ=America/Los_Angeles` for Pacific daily counts.
 

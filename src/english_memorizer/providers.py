@@ -11,7 +11,7 @@ from urllib.parse import quote, urlencode
 from urllib.request import Request, urlopen
 
 from . import secure
-from .dataset import bucket, dump, https_context, key, load, network_error, shards, write_shard
+from .dataset import bucket, dump, https_context, key, load, network_error, shards, source_refs, wordlist_refs, write_shard
 
 PROVIDERS = ("collegiate", "thesaurus", "en-gb", "en-us")
 MW_PROVIDERS = ("collegiate", "thesaurus")
@@ -283,15 +283,12 @@ def oxford_pronunciations(body, dialect):
     return records
 
 
-def source_refs(record):
-    return {f"{name}:{row}" for name, rows in record["sources"].items() for row in rows}
-
-
 def candidates(db, data, word, record, keys, evidence=None):
     if evidence is None:
         evidence = shards(data / "local" / "evidence")
     forms = record.get("headword_forms", {})
     result = {"word": word, "source_rows": sorted(source_refs(record)),
+              "headword_only_source_rows": sorted(wordlist_refs(record)),
               "headword_forms": forms, "evidence": {
                   ref: details for form in (word, *forms)
                   for ref, details in evidence.get(form, {}).items()
@@ -366,6 +363,9 @@ def curate(db, data, words, decisions, keys):
             raise ValueError(f"{word}: decisions must be JSON objects")
         if (set(rows) | set(gaps)) - refs:
             raise ValueError(f"{word}: unknown source row references")
+        wordlist = wordlist_refs(words[word])
+        if refs - wordlist and (set(rows) | set(gaps)) & wordlist:
+            raise ValueError(f"{word}: use source rows with glosses to scope the meanings")
         if any(not isinstance(note, str) or not note.strip() for note in gaps.values()):
             raise ValueError(f"{word}: unmatched rows need an explanation")
         meaning_rows = {}

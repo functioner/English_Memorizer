@@ -1,6 +1,6 @@
 {
   "revision": "884595b47c9f88994d69c5096da907f7855f275a",
-  "words": 8216,
+  "words": 12075,
   "sources": {
     "gre3000": {
       "path": "L-GRE-词汇/L-GRE-再要你命3000/L-GRE-再要你命3000顺序版/L-GRE-再要你命3000.csv",
@@ -19,6 +19,156 @@
       "sha256": "43bd1404d918085514c2ab9cca6957ffa95945a59726cf03c0dd2b4dd518d30a",
       "records": 1020,
       "headwords": 1008
+    },
+    "fojiao": {
+      "path": "L-GRE-词汇/L-GRE-佛脚词汇/L-GRE-佛脚词汇/L-GRE-佛脚词表.csv",
+      "sha256": "d6e6c5f83e9bd1e4d0245733780f8d43ae05851c6130357ecb8c9e2b5d5b96ff",
+      "records": 2538,
+      "headwords": 2538
+    },
+    "xatta_gregmat": {
+      "path": "word-list/001 GregMat960.csv",
+      "revision": "6488a7d4c55d6d185be7da719a6297084a48b889",
+      "upstream": "https://github.com/Xatta-Trone/gre-words-collection",
+      "sha256": "e609a95aca0869c9049bea03a0a3b0454e085fcb291fe8733a998aecc2fcb895",
+      "records": 960,
+      "headwords": 959
+    },
+    "xatta_prepscholar": {
+      "path": "word-list/002 Prepscholar357.csv",
+      "revision": "6488a7d4c55d6d185be7da719a6297084a48b889",
+      "upstream": "https://github.com/Xatta-Trone/gre-words-collection",
+      "sha256": "d07dfab02446b49b27548a231eca351296df8d6f6c83291768979104f909413b",
+      "records": 357,
+      "headwords": 357
+    },
+    "xatta_magoosh_basic": {
+      "path": "word-list/003 Magoosh_Basic-352.csv",
+      "revision": "6488a7d4c55d6d185be7da719a6297084a48b889",
+      "upstream": "https://github.com/Xatta-Trone/gre-words-collection",
+      "sha256": "abca3a101babbde85d7253e9c90f40e7dcb27c64b9b757490854a9cf4efa9863",
+      "records": 352,
+      "headwords": 352
+    },
+    "xatta_magoosh_common": {
+      "path": "word-list/004 Magoosh_Common-309.csv",
+      "revision": "6488a7d4c55d6d185be7da719a6297084a48b889",
+      "upstream": "https://github.com/Xatta-Trone/gre-words-collection",
+      "sha256": "18d1f800f64c4c1fb3ab1838e42f4da097c00f82ac2206bcd43227f2f2fb99ae",
+      "records": 309,
+      "headwords": 309
+    },
+    "xatta_magoosh_advanced": {
+      "path": "word-list/005 Magoosh_Advanced-367.csv",
+      "revision": "6488a7d4c55d6d185be7da719a6297084a48b889",
+      "upstream": "https://github.com/Xatta-Trone/gre-words-collection",
+      "sha256": "5d06a94a936b585a27e8ce3e58f3248ba7144bed1c36c52d8a0894b0f2f47e98",
+      "records": 367,
+      "headwords": 350
+    },
+    "xatta_powerscore": {
+      "path": "word-list/005 PowerscoreRepeatOffenders-699.csv",
+      "revision": "6488a7d4c55d6d185be7da719a6297084a48b889",
+      "upstream": "https://github.com/Xatta-Trone/gre-words-collection",
+      "sha256": "f94788618ef0833d4a35554d4b16b70d988fb2d066d6eec025461dadacb7da5e",
+      "records": 699,
+      "headwords": 699
+    },
+    "xatta_barrons333": {
+      "path": "word-list/006 Barrons-333.csv",
+      "revision": "6488a7d4c55d6d185be7da719a6297084a48b889",
+      "upstream": "https://github.com/Xatta-Trone/gre-words-collection",
+      "sha256": "03a1425f7b3674b02b247708a9e2214d5927848fd403792c7a1a8a02d58b2d7f",
+      "records": 275,
+      "headwords": 274
+    },
+    "xatta_greenlight": {
+      "path": "word-list/007 Greenlight-Vocab-List-Basic-500.csv",
+      "revision": "6488a7d4c55d6d185be7da719a6297084a48b889",
+      "upstream": "https://github.com/Xatta-Trone/gre-words-collection",
+      "sha256": "9a32c402823b46c967f9bc1fd773dbb3737a73965e2b33b465530404b1f8973b",
+      "records": 500,
+      "headwords": 499
+    },
+    "xatta_magoosh1000": {
+      "path": "word-list/008 Magoosh-1000.csv",
+      "revision": "6488a7d4c55d6d185be7da719a6297084a48b889",
+      "upstream": "https://github.com/Xatta-Trone/gre-words-collection",
+      "sha256": "af460c0d6c9296d9a926dbda4306ccda6c1124537d3cee238b171c2b8224a32b",
+      "records": 1066,
+      "headwords": 997
+    },
+    "xatta_gre3000": {
+      "path": "word-list/009 GRE 3000+.csv",
+      "revision": "6488a7d4c55d6d185be7da719a6297084a48b889",
+      "upstream": "https://github.com/Xatta-Trone/gre-words-collection",
+      "sha256": "a8c9c44545b4637e10982e47edb4fda21de1eb0d463ce2bf4dd86ea486a9b9e4",
+      "records": 3017,
+      "headwords": 3017
+    },
+    "xatta_5000_gre": {
+      "path": "word-list/010 5000 GRE Words.csv",
+      "revision": "6488a7d4c55d6d185be7da719a6297084a48b889",
+      "upstream": "https://github.com/Xatta-Trone/gre-words-collection",
+      "sha256": "24af588d66457484f36e6e8ebd063b7038bb541b83a93df9a8fe4af08a5fbf3a",
+      "records": 4998,
+      "headwords": 4990
+    },
+    "xatta_5000": {
+      "path": "word-list/011 5000-words.csv",
+      "revision": "6488a7d4c55d6d185be7da719a6297084a48b889",
+      "upstream": "https://github.com/Xatta-Trone/gre-words-collection",
+      "sha256": "60cc04c50af8ebbee85b7e04a67b2dd3cd984a24114eac9693b7259e0ba107cc",
+      "records": 4932,
+      "headwords": 4928
+    },
+    "xatta_vocabulary1000": {
+      "path": "word-list/012 The Vocabulary.com Top 1000﻿.csv",
+      "revision": "6488a7d4c55d6d185be7da719a6297084a48b889",
+      "upstream": "https://github.com/Xatta-Trone/gre-words-collection",
+      "sha256": "121544992e9f5e00777f2984c13c2b3d895ad42aa87a9cbf67b6d2ad95fcd125",
+      "records": 1000,
+      "headwords": 1000
+    },
+    "xatta_manhattan": {
+      "path": "word-list/013 Manhattan-Prep-1000-GRE-Words-Definitions.csv",
+      "revision": "6488a7d4c55d6d185be7da719a6297084a48b889",
+      "upstream": "https://github.com/Xatta-Trone/gre-words-collection",
+      "sha256": "7af1cf5655c477311765edcd932c3cf50a48e112af7382100616ebf226e0863f",
+      "records": 1019,
+      "headwords": 1019
+    },
+    "xatta_gre4700": {
+      "path": "word-list/014 GRE Word list 4700.csv",
+      "revision": "6488a7d4c55d6d185be7da719a6297084a48b889",
+      "upstream": "https://github.com/Xatta-Trone/gre-words-collection",
+      "sha256": "417bf94c19095b931f3048a72a39a064b3eac86948479d24e064b1a792a57e1c",
+      "records": 4688,
+      "headwords": 4695
+    },
+    "xatta_combined": {
+      "path": "word-list/combined.csv",
+      "revision": "6488a7d4c55d6d185be7da719a6297084a48b889",
+      "upstream": "https://github.com/Xatta-Trone/gre-words-collection",
+      "sha256": "1cd876754aad04547b80865c6832ea1d4f5463b211ed25ff34cccb645bb1523d",
+      "records": 9566,
+      "headwords": 9565
+    },
+    "barrons_anki": {
+      "path": "collection.anki2",
+      "package": "barrons.apkg",
+      "upstream": "https://ankiweb.net/shared/info/224528218",
+      "sha256": "24c39be5a4657f917afe49aef6c50f8696229c47929fadb064a90d81ca71929b",
+      "records": 4008,
+      "headwords": 3962
+    },
+    "barrons_quiz": {
+      "path": "Barron_csv_fileFull.csv",
+      "revision": "3553f08169c1b750e72cd0a09c060a4896f8c501",
+      "upstream": "https://github.com/SumoSumir/Barron-GRE-Word-Quiz",
+      "sha256": "a8f07e477d08d178445902080a5202742b583c3001731627ea47a4447683b188",
+      "records": 4688,
+      "headwords": 4730
     }
   }
 }

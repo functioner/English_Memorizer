@@ -1,5 +1,6 @@
 {
-  "xenophobe": {"spellings": ["xenophobe"], "sources": {"gre3000": [2691]}, "meanings": [], "pronunciations": [], "relations": [], "comments": ""},
-  "xenophobia": {"spellings": ["xenophobia"], "sources": {"zhang": [1903]}, "meanings": [], "pronunciations": [], "relations": [], "comments": ""},
+  "xenophobe": {"spellings": ["xenophobe"], "sources": {"gre3000": [2691], "xatta_gre3000": [3011], "xatta_combined": [9547]}, "meanings": [], "pronunciations": [], "relations": [], "comments": ""},
+  "xenophobia": {"spellings": ["xenophobia"], "sources": {"zhang": [1903], "xatta_5000_gre": [4986], "xatta_manhattan": [930], "xatta_gre4700": [4676], "xatta_combined": [9548], "barrons_anki": [1541404964380], "barrons_quiz": [4732]}, "meanings": [], "pronunciations": [], "relations": [], "comments": ""},
+  "xenophobic": {"spellings": ["xenophobic"], "sources": {"fojiao": [2576], "xatta_gregmat": [685], "xatta_combined": [9549]}, "meanings": [], "pronunciations": [], "relations": [], "comments": ""},
   "xerophyte": {"spellings": ["xerophyte"], "sources": {"zhang": [624]}, "meanings": [], "pronunciations": [], "relations": [], "comments": ""}
 }

@@ -2,26 +2,68 @@
 
 ## Headwords and source evidence
 
-The [GRE-CN repository](https://github.com/LER0ever/GRE-CN) provides the three pinned inputs. See the [manifest](../data/English/sources.json) for exact paths and SHA-256 digests, and the [upstream license](../data/English/GRE-CN-LICENSE.txt) for attribution.
+The inputs are the four [GRE-CN lists](https://github.com/LER0ever/GRE-CN),
+every CSV in [Xatta-Trone’s word-list directory](https://github.com/Xatta-Trone/gre-words-collection/tree/main/word-list),
+the [Barron’s GRE Master List Anki deck](https://ankiweb.net/shared/info/224528218),
+and the [Barron’s quiz CSV](https://github.com/SumoSumir/Barron-GRE-Word-Quiz/blob/3553f08169c1b750e72cd0a09c060a4896f8c501/Barron_csv_fileFull.csv).
+The [manifest](../data/English/sources.json) records the pinned revisions, exact paths,
+and SHA-256 digests. The [GRE-CN license](../data/English/GRE-CN-LICENSE.txt) is included.
 
-| Source | Nonempty vocabulary rows | Distinct headwords |
+| Source | Vocabulary records | Distinct headwords |
 | --- | ---: | ---: |
 | 再要你命3000 | 3,041 | 3,034 |
 | 张红岩 GRE 词以类记 | 8,096 | 7,561 |
 | Magoosh Flashcards | 1,020 | 1,008 |
-| Union | 12,157 | 8,216 |
+| 佛脚词表 | 2,538 | 2,538 |
+| Xatta-Trone, 16 CSVs | 34,105 | 9,572 |
+| Barron’s Anki deck | 4,008 | 3,962 |
+| Barron’s quiz CSV | 4,688 | 4,730 |
+| Union | 57,496 | 12,075 |
 
-The importer reads logical CSV rows, so a quoted multiline cell stays in the same record. It skips six empty GRE 3000 rows and the Zhang title/header. In Magoosh rows 935 and 941, example sentences occupy the headword column. The corresponding definition and example identify the headwords as `ingratiate` and `exonerate`. Both already occur elsewhere in the union. Source references still point to the original rows. Keys use Unicode normalization, case folding and collapsed whitespace. Original capitalizations, accents, phrase boundaries, and all row references are preserved.
+- The importer preserves logical CSV row numbers, including rows containing quoted
+  newlines. It skips the Zhang header and empty GRE 3000 rows. Two Magoosh rows
+  have an example sentence in the headword column. Their glosses identify
+  `ingratiate` (row 935) and `exonerate` (row 941).
+- The 佛脚 list is decoded as GB18030. List dividers become group labels, and the
+  part of speech and gloss stay together in the local evidence.
+- Xatta-Trone’s directory includes individual lists and an aggregate. Every file
+  keeps its own row references. The importer restores escaped accents, splits
+  explicitly parenthesized alternatives, and normalizes the two aggregate
+  forms `inasmuch-as` and `pass-off` to their space-separated spellings.
+  Seven Xatta-Trone rows each contribute two headwords.
+- Barron’s entries use stable Anki note IDs. The importer reads the deck’s headword
+  and gloss fields from its SQLite collection. It strips parenthesized
+  part-of-speech labels on the card fronts and keeps the corresponding notes as
+  separate references. The manifest pins the embedded collection, so ZIP packaging
+  can vary. Anki is unnecessary for import.
+- The Barron’s quiz CSV has variable-width rows and alphabet dividers. The importer
+  rejoins split glosses, restores escaped accents and spaces, and expands
+  parenthesized forms. Source references point to the leading row for each gloss.
 
-`./memo seed` checks the existing union and manifest before writing evidence under `data/English/local/evidence/`. The tracked shards hold keys, spellings, row references, lists for enriched fields, and the portable comment. The curated Merriam-Webster entries are in `data/English/merriam-webster/*.enc`, encrypted with your Merriam-Webster keys (see below). Git ignores these binary shards. Transfer them privately to authorized machines with the matching keys. The private `local/pronunciations/` shards hold Oxford IPA and audio URLs. Copy them to any instance authorized to use them before building its SQLite database.
+`./memo seed` validates the manifest and rebuilds the input evidence in
+`data/English/local/evidence/`. The tracked shards contain headwords and source
+references. The original glosses and examples, the Anki package and extracted
+database, and provider records stay local. The curated Merriam-Webster entries
+are stored in encrypted shards in `data/English/merriam-webster/`. The private
+Oxford IPA and audio links are stored in `data/English/local/pronunciations/`.
+
+### Rebuild from local inputs
+
+Use `./memo seed --from-dir PATH` with the four GRE-CN CSVs and
+`Barron_csv_fileFull.csv` at the directory root under their exact basenames.
+Put the Xatta-Trone CSVs in `PATH/word-list/` as named in the manifest and save
+the official downloaded deck as `PATH/barrons.apkg`.
+Users upgrading an existing study database can run `./memo seed` followed by
+`./memo build --source-fallback` if they use source glosses. Rebuilding in the
+same SQLite database preserves review dates, comments, and pending prompts.
 
 ## Review spellings before or during enrichment
 
-The original word shards and manifest remain the record of the pinned CSVs.
+The original word shards and manifest remain the record of the pinned sources.
 [Headword decisions](../data/English/headwords.json) are a separate, versioned list
 keyed by original spelling. Initial decisions consolidate five duplicate cards
 into `ad-lib`, `cliché`, `gloss over`, `hard-bitten`, and `pretense`. That leaves
-8,211 study headwords and preserves all 12,157 source references.
+12,070 study headwords and preserves every source record.
 
 Ask Codex **“Review questionable headwords before enrichment”** or **“Check the
 dictionary misses from this batch.”** It can also investigate a particular word.
@@ -87,6 +129,12 @@ Merriam-Webster response bodies, curated entries, and licensed study records are
 ## Curate meanings and relationships
 
 Inspect a word with `./memo candidates WORD`. The result shows the original GRE rows, Merriam-Webster dictionary and thesaurus sense IDs, examples, notes, labels, and any previous decision. Match each source gloss against the definitions and part of speech. A source row may need several dictionary senses, and several rows may share a sense. Include a sense only when it covers content in the supplied lists. Keep unrelated senses out of the decision. Match thesaurus senses to the accepted dictionary senses by meaning and part of speech.
+
+Xatta-Trone CSVs supply spellings alone. When a word also has a gloss source,
+curate against those glosses. For a Xatta-Trone-only word, use one spelling-only
+row to anchor the relevant common dictionary senses. That word enters the study
+queue after a meaning is curated. The other spelling-only rows remain attached
+as provenance.
 
 Save decisions as a JSON object keyed by word. Replace the example IDs below with the actual IDs from `candidates`.
 
