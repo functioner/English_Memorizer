@@ -30,6 +30,9 @@ Keep using that checkout from any laptop, phone, or Codex session. The default
 database is `state/memorizer.sqlite3` within the checkout. For a custom location use
 the same `MEMO_DB` and `MEMO_TZ` across sessions. `--db` and `--data` can also be
 placed before the subcommand. Keep provider credentials on the study host.
+Curated Merriam-Webster entries (`data/English/merriam-webster/`) and the
+`data/English/local/` directory are not in Git, so enrich on the study host or
+copy those directories there privately.
 
 Codex uses the JSON commands `next`, `answer`, and `stats` for the chat interaction.
 For direct terminal access, the optional SSH command is:
@@ -61,4 +64,4 @@ The due queue is ordered oldest first and new words have a stable order across r
 
 Use the current version from `notes` when replacing a comment. For multiline edits, pipe the revised text into `note-set ... --stdin`. Each revision records its author, reason, timestamp and full text. The agent can inspect earlier versions before editing. Export writes the current comment into its JSON shard, where `git diff -- data/English/words` shows the change. When both the database and the dataset independently change the same comment, export and rebuild report a conflict. Inspect the two versions and put the reconciled text in SQLite and in the shard before retrying.
 
-Keep a copy of `state/memorizer.sqlite3` when moving servers if you want to retain the review schedule and the full comment history. SQLite’s backup API or a copy made while the tool is idle preserves the database. A rebuild from the JSON files alone restores vocabulary and exported comments.
+Keep a copy of `state/memorizer.sqlite3` when moving servers if you want to retain the review schedule and the full comment history. SQLite’s backup API or a copy made while the tool is idle preserves the database. Also copy `data/English/merriam-webster/` and `data/English/local/`, which hold curated entries, the response cache, and pronunciations outside Git. A rebuild from the tracked JSON files alone restores the vocabulary list and exported comments, not the dictionary entries.

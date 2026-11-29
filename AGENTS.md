@@ -102,4 +102,5 @@ remains uncovered. Keep pronunciation variants tied to their provider dialects.
 
 Keep readable Merriam-Webster shards under the ignored `data/English/merriam-webster/`
 directory. Keep raw responses under `data/English/local/`. Keep credentials on the
-study host and provider content out of tracked files.
+study host and provider content out of tracked files. Never print, paste, or commit
+`config/merriam-webster.json` or the key values.

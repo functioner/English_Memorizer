@@ -3,7 +3,7 @@
 ## Headwords and source evidence
 
 The inputs are the four [GRE-CN lists](https://github.com/LER0ever/GRE-CN),
-every CSV in [Xatta-Trone’s word-list directory](https://github.com/Xatta-Trone/gre-words-collection/tree/main/word-list),
+every CSV in [Xatta-Trone’s word-list directory](https://github.com/Xatta-Trone/gre-words-collection/tree/6488a7d4c55d6d185be7da719a6297084a48b889/word-list),
 the [Barron’s GRE Master List Anki deck](https://ankiweb.net/shared/info/224528218),
 and the [Barron’s quiz CSV](https://github.com/SumoSumir/Barron-GRE-Word-Quiz/blob/3553f08169c1b750e72cd0a09c060a4896f8c501/Barron_csv_fileFull.csv).
 The [manifest](../data/English/sources.json) records the pinned revisions, exact paths,
@@ -42,8 +42,8 @@ and SHA-256 digests. The [GRE-CN license](../data/English/GRE-CN-LICENSE.txt) is
 
 `./memo seed` validates the manifest and rebuilds the input evidence in
 `data/English/local/evidence/`. The tracked shards contain headwords and source
-references. The original glosses and examples, the Anki package and extracted
-database, and provider records stay local. The curated Merriam-Webster entries
+references. The original glosses and examples and the provider records stay
+local. The Anki package is read during `seed` and is not saved. The curated Merriam-Webster entries
 are stored as readable JSON in `data/English/merriam-webster/`, which Git ignores. The private
 Oxford IPA and audio links are stored in `data/English/local/pronunciations/`.
 
@@ -118,6 +118,10 @@ With the applicable permissions, copy `config/merriam-webster.example.json` to `
 ./memo candidates --pending 20
 ```
 
+At 1,000 lookups per reference per day, a first pass over the 12,070 study
+headwords takes about 13 days, with both references fetched in parallel. Retries
+with `--query` count against the same quota.
+
 The private response cache (`local/responses.sqlite3`) saves each completed request. The next invocation skips cached lookups, including spelling suggestions and actual misses. The rolling 24-hour cap defaults to 1,000 attempts per Merriam-Webster work, counts failed attempts, and uses the same database across runs. Set `--daily-limit` to match your agreement and other usage. A transport error or rate limit ends the current batch. To retry an existing word or supply a documented variant, use `--word WORD --refresh` or `--word WORD --query PROVIDER_SPELLING`. Check the provider spelling and its actual senses before accepting an alternate lookup.
 
 ### Readable local storage
@@ -143,8 +147,9 @@ place, and moves the original shard files to
 
 Rebuild the same study database afterward with `./memo build` or
 `./memo build --source-fallback`, whichever you normally use. Rebuilding
-preserves progress and comment history. If a study database has legacy entries,
-restore the original shards alongside it before migration.
+preserves progress and comment history. If `build` reports that the study
+database contains legacy entries, put the original encrypted `.enc` shards back
+in `data/English/merriam-webster/`, run `./memo mw-migrate`, and rebuild.
 
 ## Curate meanings and relationships
 

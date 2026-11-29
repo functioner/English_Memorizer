@@ -30,7 +30,7 @@ Ask Codex to **“Review questionable headwords before enrichment”** to check 
 
 `data/English/words/` contains 26 UTF-8 JSON files with normalized headwords as object keys. Each word occupies one line, so edits and Git diffs stay localized. `data/English/sources.json` records the source revision, counts and checksums. The [data guide](docs/dataset.md) covers source repairs, provider permissions, daily collection, and sense-by-sense curation. Run `./memo audit` to see which meanings, thesaurus links, or pronunciation records still need attention.
 
-The SQLite database, raw provider responses, GRE glosses, and Oxford pronunciation records are local. The dataset stores pronunciation audio URLs. The current checkout includes the headword union and the enrichment code. Merriam-Webster and Oxford data are populated by running the licensed workflows with your own credentials.
+The SQLite database, raw provider responses, GRE glosses, curated Merriam-Webster entries, and Oxford pronunciation records (IPA and audio URLs) stay local and out of Git. The current checkout includes the headword union and the enrichment code. Merriam-Webster and Oxford data are populated by running the licensed workflows with your own credentials.
 
 ### Merriam-Webster keys and local data
 
@@ -43,7 +43,9 @@ Set `MW_DICTIONARY_KEY` or `MW_THESAURUS_KEY` for the reference you fetch,
 or enter your keys in an ignored copy of
 [the example config](config/merriam-webster.example.json).
 `MEMO_MW_KEYS` points to a config elsewhere. Curation, builds, and study
-use the local records without API credentials.
+use the local records without API credentials. Never commit or paste the keys.
+Because these records are not in Git, copy `data/English/merriam-webster/` and
+`data/English/local/` privately to any other machine you study on.
 
 If you have older encrypted records, run `./memo mw-migrate` once with
 the original keys, then rebuild the same study database to retain progress.

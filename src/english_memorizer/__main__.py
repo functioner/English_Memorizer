@@ -26,7 +26,7 @@ def at_least(minimum):
 
 
 def parser():
-    cli = argparse.ArgumentParser(description=__doc__)
+    cli = argparse.ArgumentParser(prog="memo", description=__doc__)
     cli.add_argument("--data", type=Path, default=Path(os.environ.get("MEMO_DATA", DATA)))
     cli.add_argument("--db", type=Path, default=Path(os.environ.get("MEMO_DB", DEFAULT_DB)))
     cli.add_argument("--tz", default=os.environ.get("MEMO_TZ", "UTC"),
