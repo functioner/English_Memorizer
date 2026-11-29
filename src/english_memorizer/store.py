@@ -23,6 +23,9 @@ CREATE TABLE IF NOT EXISTS edge (
     PRIMARY KEY (origin, target, kind)
 );
 CREATE INDEX IF NOT EXISTS edge_target ON edge(target);
+CREATE TABLE IF NOT EXISTS licensed_edge (
+    target BLOB NOT NULL, origin TEXT NOT NULL, PRIMARY KEY (target, origin)
+);
 CREATE TABLE IF NOT EXISTS progress (
     word TEXT PRIMARY KEY, reviewed INTEGER NOT NULL, due INTEGER NOT NULL,
     stability REAL NOT NULL, difficulty REAL NOT NULL
@@ -51,6 +54,7 @@ def connect(path):
     path.parent.mkdir(parents=True, exist_ok=True)
     db = sqlite3.connect(path, timeout=30)
     db.row_factory = sqlite3.Row
+    db.execute("PRAGMA secure_delete = ON")
     db.executescript(SCHEMA)
     return db
 
@@ -76,6 +80,7 @@ def snapshot(data, fallback=False, keys=None):
     for word, base_record in base.items():
         record = {**base_record, **curated.get(word, {})}
         record.pop("decision", None)
+        record["_licensed"] = word in curated
         accent_data = pronunciation.get(word, {})
         record["pronunciations"] = [
             variant for variants in accent_data.values() for variant in variants
@@ -125,18 +130,28 @@ def record_note(db, word, text, version, author, reason):
 
 def build(db, data, fallback=False, keys=None):
     count = ready_count = 0
+    migrate = db.execute("PRAGMA user_version").fetchone()[0] == 0
     with db:
         db.execute("BEGIN IMMEDIATE")
         db.execute("DELETE FROM words")
         db.execute("DELETE FROM edge")
+        db.execute("DELETE FROM licensed_edge")
         for word, record in snapshot(data, fallback, keys):
+            licensed = record.pop("_licensed")
             ready = bool(record["meanings"] or record.get("source_glosses"))
             priority = hashlib.sha256(word.encode()).hexdigest()
-            db.execute("INSERT INTO words VALUES (?, ?, ?, ?)", (word, dump(record), ready, priority))
-            db.executemany("INSERT OR IGNORE INTO edge VALUES (?, ?, ?)", [
-                (word, key(edge["word"]), edge["kind"]) for edge in record["relations"]
-            ])
-            comments = record["comments"]
+            comments = record.pop("comments")
+            payload = dump(record)
+            if licensed:
+                payload = secure.encrypt(keys, payload.encode("utf-8"), secure.study_context(word))
+                db.executemany("INSERT OR IGNORE INTO licensed_edge VALUES (?, ?)", (
+                    (secure.target_digest(keys, key(edge["word"])), word) for edge in record["relations"]
+                ))
+            else:
+                db.executemany("INSERT OR IGNORE INTO edge VALUES (?, ?, ?)", (
+                    (word, key(edge["word"]), edge["kind"]) for edge in record["relations"]
+                ))
+            db.execute("INSERT INTO words VALUES (?, ?, ?, ?)", (word, payload, ready, priority))
             old = db.execute("SELECT * FROM note WHERE word = ?", (word,)).fetchone()
             if old is None:
                 db.execute("INSERT INTO note VALUES (?, ?, ?, 0)", (word, comments, comments))
@@ -153,39 +168,70 @@ def build(db, data, fallback=False, keys=None):
                 db.execute("UPDATE note SET base = ? WHERE word = ?", (comments, word))
             count += 1
             ready_count += ready
-        db.execute("DELETE FROM pending WHERE word NOT IN (SELECT word FROM words)")
+        db.execute("DELETE FROM pending WHERE word NOT IN (SELECT word FROM words WHERE ready = 1)")
+    if migrate:
+        db.execute("VACUUM")
+        db.execute("PRAGMA user_version = 1")
+    db.execute("PRAGMA wal_checkpoint(TRUNCATE)")
     return {"words": count, "studyable": ready_count, "merriam_webster": mw_status(data, keys)}
 
 
-def lookup(db, word):
+def lookup(db, word, keys=None):
     row = db.execute("""SELECT words.payload, note.text, note.version
                         FROM words JOIN note USING(word) WHERE word = ?""", (word,)).fetchone()
     if row is None:
         raise ValueError(f"Unknown word {word!r}")
-    return {**json.loads(row["payload"]), "word": word, "comments": row["text"],
+    payload = row["payload"]
+    if secure.is_encrypted(payload):
+        if keys is None:
+            raise ValueError("This study entry is locked. Configure the Merriam-Webster keys on the study host.")
+        payload = secure.decrypt(keys, payload, secure.study_context(word))
+    return {**json.loads(payload), "word": word, "comments": row["text"],
             "comment_version": row["version"]}
 
 
-def links(db, word):
-    lookup(db, word)
-    outgoing = db.execute("""
-        SELECT target AS word, kind, words.word IS NOT NULL AS in_dataset
-        FROM edge LEFT JOIN words ON words.word = target
-        WHERE origin = ? ORDER BY kind, target
-    """, (word,))
-    incoming = db.execute("""
+def links(db, word, keys=None):
+    entry = lookup(db, word, keys)
+    targets = sorted({(edge["kind"], key(edge["word"])) for edge in entry["relations"]})
+    outgoing = [
+        {"word": target, "kind": kind, "in_dataset": int(db.execute(
+            "SELECT 1 FROM words WHERE word = ?", (target,)
+        ).fetchone() is not None)} for kind, target in targets
+    ]
+    incoming = {tuple(row) for row in db.execute("""
         SELECT origin AS word, kind FROM edge JOIN words ON words.word = origin
-        WHERE target = ? ORDER BY kind, origin
-    """, (word,))
-    return {"word": word, "outgoing": [dict(row) for row in outgoing],
-            "incoming": [dict(row) for row in incoming]}
+        WHERE target = ?
+    """, (word,))}
+    indexed = db.execute("""
+        SELECT payload FROM licensed_edge JOIN words ON words.word = origin LIMIT 1
+    """).fetchone()
+    if indexed:
+        if keys is None:
+            raise ValueError("The relationship index is locked. Configure the Merriam-Webster keys on the study host.")
+        if secure.blob_key_id(indexed["payload"]) != secure.key_id(keys):
+            raise ValueError("The relationship index uses different keys. Rebuild after rotating the keys.")
+        for (origin,) in db.execute("SELECT origin FROM licensed_edge WHERE target = ?",
+                                    (secure.target_digest(keys, word),)):
+            match = lookup(db, origin, keys)
+            incoming.update((origin, edge["kind"]) for edge in match["relations"] if key(edge["word"]) == word)
+    return {"word": word, "outgoing": outgoing, "incoming": [
+        {"word": origin, "kind": kind} for origin, kind in sorted(incoming, key=lambda item: (item[1], item[0]))
+    ]}
+
+
+def comment(db, word):
+    current = db.execute("SELECT text, version FROM note JOIN words USING(word) WHERE word = ?",
+                         (word,)).fetchone()
+    if current is None:
+        raise ValueError(f"Unknown word {word!r}")
+    return current
 
 
 def note_history(db, word):
-    current = lookup(db, word)
+    current = comment(db, word)
     edits = db.execute("SELECT version, edited, author, reason, text FROM note_history "
                        "WHERE word = ? ORDER BY version", (word,))
-    return {"word": word, "text": current["comments"], "version": current["comment_version"],
+    return {"word": word, "text": current["text"], "version": current["version"],
             "history": [dict(row) for row in edits]}
 
 
@@ -196,12 +242,12 @@ def edit_note(db, word, text, version, author, reason, append=False):
         raise ValueError("Comment to append cannot be blank")
     with db:
         db.execute("BEGIN IMMEDIATE")
-        current = lookup(db, word)
-        if version is not None and current["comment_version"] != version:
+        current = comment(db, word)
+        if version is not None and current["version"] != version:
             raise ValueError("Comment changed. Read note history for the current version.")
-        revised = "\n\n".join(filter(None, [current["comments"], text])) if append else text
-        if revised != current["comments"]:
-            record_note(db, word, revised, current["comment_version"] + 1, author, reason)
+        revised = "\n\n".join(filter(None, [current["text"], text])) if append else text
+        if revised != current["text"]:
+            record_note(db, word, revised, current["version"] + 1, author, reason)
         return note_history(db, word)
 
 
@@ -244,15 +290,16 @@ def stats(db, tz, now=None):
     sql = """
         SELECT
           (SELECT count(*) FROM words),
+          (SELECT count(*) FROM words WHERE ready = 1),
           (SELECT count(*) FROM words JOIN progress USING(word)),
-          (SELECT count(*) FROM words JOIN progress USING(word) WHERE due <= ?),
+          (SELECT count(*) FROM words JOIN progress USING(word) WHERE ready = 1 AND due <= ?),
           (SELECT count(*) FROM words LEFT JOIN progress USING(word)
            WHERE ready = 1 AND progress.word IS NULL),
           (SELECT count(*) FROM review WHERE reviewed >= ? AND is_new = 1),
-          (SELECT min(due) FROM progress JOIN words USING(word))
+          (SELECT min(due) FROM progress JOIN words USING(word) WHERE ready = 1)
     """
-    words, learned, due, new, introduced, next_due = db.execute(sql, (now, today)).fetchone()
-    return {"words": words, "started": learned, "due": due, "available_new": new,
+    words, studyable, learned, due, new, introduced, next_due = db.execute(sql, (now, today)).fetchone()
+    return {"words": words, "studyable": studyable, "started": learned, "due": due, "available_new": new,
             "introduced_today": introduced, "ratings_today": counts,
             "next_due_at": iso(next_due) if next_due is not None else None}
 
@@ -265,7 +312,7 @@ def prompt(db, new_limit, tz, now=None):
         if pending:
             return dict(pending)
         entry = db.execute("SELECT word FROM progress JOIN words USING(word) "
-                           "WHERE due <= ? ORDER BY due, word LIMIT 1", (now,)).fetchone()
+                           "WHERE ready = 1 AND due <= ? ORDER BY due, word LIMIT 1", (now,)).fetchone()
         if entry is None and stats(db, tz, now)["introduced_today"] < new_limit:
             entry = db.execute("""
                 SELECT words.word FROM words LEFT JOIN progress USING(word)
@@ -278,7 +325,7 @@ def prompt(db, new_limit, tz, now=None):
         return {"token": token, "word": entry["word"]}
 
 
-def answer(db, token, rating, now=None):
+def answer(db, token, rating, now=None, keys=None):
     now = int(time.time()) if now is None else now
     with db:
         db.execute("BEGIN IMMEDIATE")
@@ -300,4 +347,4 @@ def answer(db, token, rating, now=None):
             db.execute("INSERT INTO review VALUES (?, ?, ?, ?, ?, ?)",
                        (token, word, rating, now, due, previous is None))
             db.execute("DELETE FROM pending")
-        return {"word": word, "rating": rating, "due_at": iso(due), "entry": lookup(db, word)}
+        return {"word": word, "rating": rating, "due_at": iso(due), "entry": lookup(db, word, keys)}

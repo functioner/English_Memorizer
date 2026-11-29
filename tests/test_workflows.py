@@ -77,16 +77,25 @@ class Workflows(unittest.TestCase):
         with closing(store.connect(self.data / "study.sqlite3")) as db:
             self.assertEqual(store.build(db, self.data, keys=KEYS),
                              {"words": 2, "studyable": 1, "merriam_webster": "decrypted"})
-            result = store.lookup(db, self.word)
+            result = store.lookup(db, self.word, KEYS)
             self.assertEqual([m["id"] for m in result["meanings"]], [mw1, mw2])
             self.assertEqual(result["meanings"][0]["examples"], ["An example."])
             self.assertEqual(result["meanings"][0]["usage"], ["Formal usage."])
             self.assertEqual(len(result["pronunciations"]), 3)
             self.assertIn("abate-gb.mp3", result["pronunciations"][0]["audio_url"])
             self.assertIn("abate-us.mp3", result["pronunciations"][-1]["audio_url"])
-            self.assertEqual(store.links(db, "allay")["incoming"], [{"word": "abate", "kind": "synonym"}])
-            self.assertEqual(store.links(db, self.word)["outgoing"][0]["in_dataset"], 0)
+            self.assertEqual(store.links(db, "allay", KEYS)["incoming"], [{"word": "abate", "kind": "synonym"}])
+            self.assertEqual(store.links(db, self.word, KEYS)["outgoing"][0]["in_dataset"], 0)
             self.assertEqual(store.audit(self.data, 5, KEYS)["ipa_without_audio"]["sample"], ["abate"])
+            prompt = store.prompt(db, 1, "UTC", 1700000000)
+            with self.assertRaisesRegex(ValueError, "locked"):
+                store.answer(db, prompt["token"], "yes", 1700000000)
+            self.assertEqual(store.prompt(db, 1, "UTC", 1700000000), prompt)
+            self.assertEqual(store.stats(db, "UTC", 1700000000)["ratings_today"], {})
+            self.assertEqual(store.answer(db, prompt["token"], "yes", 1700000000, KEYS)["entry"], result)
+        stored = (self.data / "study.sqlite3").read_bytes()
+        self.assertNotIn(b"make less intense", stored)
+        self.assertNotIn(b"increase", stored)
 
     def test_quota_and_resume_count_failed_requests(self):
         error = HTTPError("https://example.invalid", 429, "quota", {}, None)
@@ -218,7 +227,41 @@ class Encryption(unittest.TestCase):
             self.assertTrue(locked["merriam_webster"].startswith("locked"))
             self.assertEqual(store.lookup(db, "abate")["meanings"], [])
             self.assertEqual(store.build(db, self.data, keys=new)["studyable"], 1)
-            self.assertEqual(store.lookup(db, "abate")["meanings"][0]["definition"], "make less intense")
+            self.assertEqual(store.lookup(db, "abate", new)["meanings"][0]["definition"], "make less intense")
+
+    def test_retry_after_legacy_shard_was_written(self):
+        record = {"abate": {"meanings": [], "relations": []}}
+        dataset.write_shard(self.data / "local" / "curated" / "a.json", record)
+        secure.write_mw_shard(self.data, "a", record, KEYS)
+        with closing(providers.connect_cache(self.data / "cache.sqlite3")) as cache:
+            self.assertEqual(providers.mw_encrypt(cache, self.data, KEYS)["legacy_shards"], 1)
+        self.assertFalse(secure.legacy_shards(self.data))
+        self.assertEqual(secure.read_mw_shard(self.data, "a", KEYS), record)
+
+    def test_rebuild_removes_legacy_study_text_and_keeps_progress(self):
+        db_path = self.data / "study.sqlite3"
+        word = {"spellings": ["abate"], "sources": {"gre3000": [1]}, "meanings": [],
+                "pronunciations": [], "relations": [], "comments": ""}
+        dataset.write_shard(self.data / "words" / "a.json", {"abate": word})
+        secret = "A legacy private definition."
+        record = {"meanings": [{"id": "one", "definition": secret, "source_rows": ["gre3000:1"]}],
+                  "relations": [{"kind": "synonym", "word": "private-target"}]}
+        secure.write_mw_shard(self.data, "a", {"abate": record}, KEYS)
+        with closing(store.connect(db_path)) as db:
+            with db:
+                db.execute("INSERT INTO words VALUES ('abate', ?, 1, '')", (json.dumps(record),))
+                db.execute("INSERT INTO edge VALUES ('abate', 'private-target', 'synonym')")
+                db.execute("INSERT INTO progress VALUES ('abate', 1, 2, 1.5, 4.2)")
+        self.assertIn(secret.encode(), db_path.read_bytes())
+        with closing(store.connect(db_path)) as db:
+            store.build(db, self.data, keys=KEYS)
+            self.assertEqual(store.lookup(db, "abate", KEYS)["meanings"][0]["definition"], secret)
+            self.assertEqual(store.stats(db, "UTC")["started"], 1)
+            store.build(db, self.data)
+            self.assertEqual(store.stats(db, "UTC")["started"], 1)
+            self.assertIsNone(store.prompt(db, 10, "UTC"))
+        self.assertNotIn(secret.encode(), db_path.read_bytes())
+        self.assertNotIn(b"private-target", db_path.read_bytes())
 
     def test_macos_metadata_files_are_ignored(self):
         dataset.write_shard(self.data / "words" / "a.json", {"abate": {}})

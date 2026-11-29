@@ -1,12 +1,41 @@
-# Study over SSH or in chat
+# Daily vocabulary review in Codex
 
-Use a persistent checkout on the Ubuntu server so every session sees the same SQLite database. From a laptop or phone with access to the server:
+Open this repository in Codex. In a chat for the project, say:
+
+> Start my daily vocabulary review. Ask one word at a time, wait for my
+> self-rating, and keep my progress between sessions.
+
+Codex reads [the repository instructions](../AGENTS.md), runs the memorizer, and
+shows one word without an answer. Reply **yes**, **no**, or **unsure**. After each
+rating, Codex reveals the study entry and asks the next word. Say **“Pause”** to
+stop, **“Show me”** to reveal without scoring, or **“Review only due words today”**
+to skip new words. You can ask to add or consolidate comments in the same chat.
+The database retains your reviews and any unanswered prompt.
+
+If no study database is ready, Codex builds it from the curated dataset or the
+original GRE glosses. The GRE fallback uses the pinned source files and works without
+dictionary API credentials. Enrichment is a separate action.
+
+## Use the same database from a remote host
+
+Use a persistent checkout on your Ubuntu server and authorized SSH access from your
+Codex environment. In the study chat, give Codex your actual alias and checkout path:
+
+> Use my vocabulary database over SSH on `my-vocab-server` at
+> `/home/me/English_Memorizer`. Use America/Los_Angeles for daily counts.
+> Start my daily vocabulary review.
+
+Keep using that checkout from any laptop, phone, or Codex session. The default
+database is `state/memorizer.sqlite3` within the checkout. For a custom location use
+the same `MEMO_DB` and `MEMO_TZ` across sessions. `--db` and `--data` can also be
+placed before the subcommand. Keep provider credentials on the study host.
+
+Codex uses the JSON commands `next`, `answer`, and `stats` for the chat interaction.
+For direct terminal access, the optional SSH command is:
 
 ```sh
 ssh -t my-vocab-server 'cd ~/English_Memorizer && MEMO_TZ=America/Los_Angeles ./memo study'
 ```
-
-For chat, give your agent the SSH host alias and checkout path when you authorize the connection. Tell it to follow the [repository instructions](../AGENTS.md). The agent needs shell execution and working SSH access to invoke the commands. Use the same `MEMO_DB` and `MEMO_TZ` in every session if you override the defaults. The default database is `state/memorizer.sqlite3` within the checkout. `--db` and `--data` can be placed before the subcommand to use other paths.
 
 ## Review behavior
 

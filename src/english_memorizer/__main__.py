@@ -146,6 +146,7 @@ def enrichment(args):
 
 
 def study(db, args):
+    keys = secure.load_keys()
     for _ in range(args.limit):
         card = store.prompt(db, args.new_limit, args.tz)
         if not card:
@@ -161,7 +162,7 @@ def study(db, args):
             break
         if rating == "quit":
             break
-        result = store.answer(db, card["token"], rating)
+        result = store.answer(db, card["token"], rating, keys=keys)
         entry = result["entry"]
         for sense in entry["meanings"]:
             print(f"  {sense['part_of_speech']}: {sense['definition']}")
@@ -206,10 +207,24 @@ def execute(args):
             return result
         if command == "stats":
             return store.stats(db, args.tz)
+        if command in ("next", "answer", "study", "show", "links"):
+            if db.execute("PRAGMA user_version").fetchone()[0] == 0:
+                raise ValueError("Build the SQLite database with this version before studying or looking up words. "
+                                 "Rebuild the same database to keep review history and comments.")
         if command == "next":
-            return {"prompt": store.prompt(db, args.new_limit, args.tz)}
+            prompt = store.prompt(db, args.new_limit, args.tz)
+            if prompt is not None:
+                return {"prompt": prompt}
+            stats = store.stats(db, args.tz)
+            if not stats["studyable"]:
+                reason = "no_study_content"
+            elif stats["available_new"] and stats["introduced_today"] >= args.new_limit:
+                reason = "daily_new_limit"
+            else:
+                reason = "nothing_due"
+            return {"prompt": None, "reason": reason, "stats": stats}
         if command == "answer":
-            return store.answer(db, args.token, args.rating)
+            return store.answer(db, args.token, args.rating, keys=secure.load_keys())
         if command == "study":
             return study(db, args)
         if command == "export-notes":
@@ -217,9 +232,9 @@ def execute(args):
                 return store.export_notes(db, args.data)
         word = key(args.word)
         if command == "show":
-            return store.lookup(db, word)
+            return store.lookup(db, word, secure.load_keys())
         if command == "links":
-            return store.links(db, word)
+            return store.links(db, word, secure.load_keys())
         if command == "notes":
             return store.note_history(db, word)
         return store.edit_note(db, word, sys.stdin.read() if args.stdin else args.text,

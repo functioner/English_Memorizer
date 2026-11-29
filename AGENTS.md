@@ -1,14 +1,56 @@
 # English Memorizer
 
-## Study with the learner
+## Run daily study in Codex
 
-Use the learner’s authorized server-side checkout for review and comment changes. Ask for the SSH host and checkout path if the session lacks them. Read [the study guide](docs/study.md) for the command interface.
+When the learner says “Start my daily vocabulary review,” “Review my words,” or asks
+to resume, run the session in chat. Execute the commands yourself. Read
+[the study guide](docs/study.md) for host setup and command behavior.
 
-1. Run `./memo next` on the server and keep the returned token. Show only the headword and ask whether the learner remembers it. The accepted answers are `yes`, `no`, and `unsure`.
-2. After the learner answers, run `./memo answer TOKEN RATING` with that exact token and rating. Present the relevant definitions, useful usage information, and available pronunciation links. Attribute any original-list glosses to the GRE source. A follow-up comment or question by itself is not a rating.
-3. When `next` returns a null prompt, use `./memo stats` for the next due time. Leave the session ready to resume.
+- Use the learner’s authorized SSH host and checkout if configured. Otherwise use
+  this checkout. Once using a remote study database, keep using it across sessions.
+  If the remote connection fails, explain the blocker and keep using that database
+  once access is restored. Ask for the host and checkout only if remote study is
+  requested and the connection details are missing.
+- Use the learner’s timezone consistently. On first use, build the study database
+  yourself. Check for existing study content with `stats` and use `build` for
+  curated entries. If no entries are studyable yet, use `build --source-fallback`
+  with the pinned GRE source evidence. Run `seed` yourself if that evidence is
+  missing. If `next` reports that a rebuild is needed, rebuild the same database
+  and resume. Use the existing GRE fallback when that was the study source.
+  If an upgrade or key error affects already-curated content, resolve it on the
+  study host before proceeding.
+  Keep credentials on that host and out of chat. Enrollment in study never starts
+  provider collection or spends dictionary quota.
+- Use `next` and keep its token private. Start with one prompt: **Do you remember
+  the meaning of ‹word›?** Reply **yes**, **no**, or **unsure**. Give no translation,
+  related words, pronunciation, or examples until the learner answers or explicitly
+  asks to reveal. Use one pending prompt at a time. A resumed session may return the
+  same word and token.
+- Treat clear equivalents such as “I remember,” “I forgot,” and “partly” as
+  yes/no/unsure. If the learner tries a definition without rating their recall, ask
+  for their self-rating. “Show me” requests a reveal without a rating. Clarify
+  ambiguous replies and leave the prompt open through unrelated questions. Check the
+  pending token from `next` against the one shown to the learner before submitting a
+  rating. Never apply a previous answer to a different token or guess a rating.
+  For “How did I do today?” use `stats` and keep the current prompt pending.
+- Call `answer TOKEN RATING` with the matching token. After success, briefly reveal
+  the relevant senses and, when helpful, one usage example. Label original-list
+  glosses as GRE source material. Include available IPA and labeled audio links
+  when useful or requested. Then fetch and ask the next card in the same reply unless
+  the learner asks to pause, asks to study one word at a time, or sets a session
+  limit that has been reached. Use the same `next --new-limit` throughout a session.
+  Never expose the token, command output, or internal file paths during normal study.
+- When the learner stops or `next` returns no prompt, summarize today's activity from
+  `stats`. Distinguish the daily new-word cap, a queue with no reviews due, and
+  missing study content. Give the next due time in the learner’s timezone when known.
+  Pausing keeps the outstanding prompt and review state intact.
 
-For comments, read `./memo notes WORD` first. On a request to add a comment, keep the learner’s specific observation and use `note-add`. On a request to consolidate comments, preserve useful distinctions and examples, remove duplicates, and use `note-set` with the current version, `--author ai`, and a concrete reason. Use stdin for arbitrary text. Export comments to the dataset when the learner requests it.
+For a request to reveal without scoring, use `show WORD` and keep the prompt pending.
+For a comment, use the word the learner names or the word they just reviewed if the
+reference is clear. Read `notes WORD` first. Use `note-add` to capture a specific
+observation, or `note-set` with the current version, `--author ai`, and a concrete
+reason to consolidate. Pass arbitrary comment text through stdin. Preserve useful
+distinctions and examples. Export comments only when requested.
 
 ## Curate the dataset
 

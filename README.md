@@ -2,9 +2,15 @@
 
 A local GRE vocabulary dataset and spaced-repetition tool. The checked-in dataset covers **8,216 distinct headwords** from the three requested GRE-CN lists. It records each source occurrence and leaves dictionary fields open for the enrichment workflow. The tool needs only Python 3.9 or newer and its standard library, so it runs unchanged on Ubuntu and macOS.
 
-## Start studying
+## Start studying in Codex
 
-From the repository root:
+Open this checkout as a Codex project and say **“Start my daily vocabulary review.”**
+Codex handles setup, asks one word at a time, and records your replies. Say **“Pause,”**
+**“How did I do today?”** or **“Remember that I confuse this word with …”** as needed.
+For a remote study database, give Codex your SSH host alias and checkout path once
+in the study chat. [Codex study guide](docs/study.md)
+
+For direct terminal use, the equivalent first-time setup is:
 
 ```sh
 ./memo seed
@@ -12,9 +18,10 @@ From the repository root:
 ./memo study
 ```
 
-`seed` downloads the three pinned CSV files and prepares local GRE glosses and examples. If the server is offline, download the files elsewhere and run `./memo seed --from-dir /path/to/csvs` with the upstream filenames. `build --source-fallback` lets you study the GRE glosses while Merriam-Webster entries are being curated. Use `./memo build` for study with curated entries only. Rebuilding the same SQLite database preserves review progress and comment history.
-
-The prompt shows the word. Answer `yes`, `no`, or `unsure` to see the study entry and record your next review. Due words come first. By default, the tool introduces at most 10 new words per day and shows up to 20 prompts per terminal session. Use `./memo study --new-limit 5 --limit 15` to change these limits and `./memo stats` to see your progress. Set `MEMO_TZ=America/Los_Angeles` for Pacific daily counts. The default is UTC.
+`seed` downloads three pinned CSV files. For offline setup, download them elsewhere
+and use `./memo seed --from-dir /path/to/csvs` with the upstream filenames. Use
+`./memo build` to study only curated entries. Rebuilding the same database preserves
+reviews and comments. Set `MEMO_TZ=America/Los_Angeles` for Pacific daily counts.
 
 ## Dataset and enrichment
 
@@ -26,14 +33,25 @@ The SQLite database, raw provider responses, GRE glosses, and Oxford pronunciati
 
 Copy [config/merriam-webster.example.json](config/merriam-webster.example.json) to `config/merriam-webster.json` and fill in your Collegiate Dictionary and Collegiate Thesaurus keys. Git ignores that file, so never force-add it. Run `chmod 600 config/merriam-webster.json` so other accounts on the machine cannot read it. `MW_DICTIONARY_KEY` and `MW_THESAURUS_KEY` override the file, and `MEMO_MW_KEYS` points to a key file elsewhere.
 
-Merriam-Webster data is never stored in plaintext. The cached responses and the curated entries in `data/English/merriam-webster/*.enc` are encrypted with a key derived from both API keys. The `.enc` shards can be committed and synced between your machines. Anyone without your keys sees only ciphertext. `./memo build` on a machine without the keys skips those entries and prints a warning. If you replace a key, keep the old key file and run `./memo mw-encrypt --from-keys OLD.json`. Data encrypted under lost keys cannot be recovered.
+The provider cache, curated shards, and Merriam-Webster records in the study
+database are encrypted with a key derived from both API keys. The binary shards
+are ignored by Git. Transfer them privately to your other authorized machines.
+If you upgrade a database created by an earlier version, rebuild it in place
+to preserve progress and replace its vocabulary index. If you rotate provider
+keys, re-encrypt the cache and shards with `./memo mw-encrypt --from-keys OLD.json`
+and rebuild with the new keys. [Storage and migration details](docs/dataset.md)
 
 ### macOS
 
 The built-in `/usr/bin/python3` (3.9) and Homebrew's `python3` both work. To choose an interpreter, set `MEMO_PYTHON`, for example `MEMO_PYTHON=/usr/bin/python3 ./memo stats`. If downloads fail certificate checks under a python.org build, the tool falls back to the macOS system CA bundle. Running that build's `Install Certificates.command` also fixes it. Shard loading ignores Finder's `.DS_Store` and the AppleDouble `._*` files that macOS archives and external drives produce.
 
-## Use from SSH or chat
+## Reviews and comments
 
-Run `./memo study` from an SSH session, or have your coding agent use the JSON commands `next`, `answer`, and `stats` against the same server-side checkout. A pending prompt survives disconnects. For example, `./memo next` returns a word and a token, and `./memo answer TOKEN unsure` commits the answer and reveals the entry. The [SSH and chat guide](docs/study.md) describes connection setup, the review policy, and comment editing.
+The memorizer uses `yes`, `no`, and `unsure` ratings. Due words come first, and the
+daily limit defaults to 10 new words. A pending prompt survives disconnects. The
+study guide explains how Codex runs sessions and how to use the terminal interface.
+[Study workflow](docs/study.md)
 
-`./memo notes WORD` shows a comment and its revision history. `./memo export-notes` writes the current comments back to `data/English/words/` for review in Git. Review state and comment history stay in the SQLite database.
+You can ask Codex to add a comment, consolidate past comments, or export the latest
+comments back to the JSON dataset. Review state and comment revision history live in
+the local SQLite database.

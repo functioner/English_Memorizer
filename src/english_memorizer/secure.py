@@ -163,8 +163,7 @@ def blob_key_id(blob):
     return bytes(blob[len(MAGIC):len(MAGIC) + KEY_ID_SIZE])
 
 
-# Curated Merriam-Webster entries: one encrypted shard per initial letter. These
-# files may be committed; only holders of the same API keys can read them.
+# Curated Merriam-Webster entries: one local encrypted shard per initial letter.
 MW_SUBDIR = "merriam-webster"
 SUFFIX = ".enc"
 LEGACY_SUBDIR = ("local", "curated")
@@ -184,6 +183,15 @@ def legacy_shards(data):
 
 def shard_context(letter):
     return f"curated/{letter}".encode()
+
+
+def study_context(word):
+    return f"study/{word}".encode()
+
+
+def target_digest(keys, word):
+    # A keyed index supports reverse lookup without storing licensed target terms.
+    return hmac.digest(_hkdf(keys, b"study graph"), word.encode("utf-8"), "sha256")
 
 
 def read_mw_shard(data, letter, keys):

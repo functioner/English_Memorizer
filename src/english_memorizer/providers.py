@@ -26,6 +26,7 @@ def connect_cache(path):
     path.parent.mkdir(parents=True, exist_ok=True)
     db = sqlite3.connect(path, timeout=30)
     db.row_factory = sqlite3.Row
+    db.execute("PRAGMA secure_delete = ON")
     db.executescript("""
         CREATE TABLE IF NOT EXISTS response (
             provider TEXT, word TEXT, query TEXT, body TEXT,
@@ -367,11 +368,33 @@ def mw_encrypt(db, data, keys, old_keys=None):
 
     def readable(blob, context):
         if secure.blob_key_id(blob) == current:
+            secure.decrypt(keys, blob, context)
             return None
         if old_keys is None or secure.blob_key_id(blob) != secure.key_id(old_keys):
             raise ValueError("Data encrypted with other keys. Pass --from-keys with the keys that made it.")
         return secure.decrypt(old_keys, blob, context)
 
+    # Validate and prepare shards before changing the response cache. A retry
+    # can finish after an interruption between atomically written files.
+    updates = {}
+    for path in secure.shard_paths(secure.mw_dir(data), secure.SUFFIX):
+        plain = readable(path.read_bytes(), secure.shard_context(path.stem))
+        if plain is not None:
+            updates[path.stem] = json.loads(plain)
+            report["shards"] += 1
+    legacy_paths = secure.legacy_shards(data)
+    for path in legacy_paths:
+        legacy = load(path)
+        merged = updates.get(path.stem)
+        if merged is None:
+            merged = secure.read_mw_shard(data, path.stem, keys)
+        clash = sorted(word for word in merged.keys() & legacy.keys() if merged[word] != legacy[word])
+        if clash:
+            raise ValueError(f"{path}: conflicting words in encrypted data: {', '.join(clash[:5])}")
+        updates[path.stem] = {**merged, **legacy}
+        report["legacy_shards"] += 1
+
+    had_plaintext = False
     with db:
         db.execute("BEGIN IMMEDIATE")
         rows = db.execute("SELECT provider, word, body FROM response WHERE provider IN (?, ?)",
@@ -383,6 +406,7 @@ def mw_encrypt(db, data, keys, old_keys=None):
                 if plain is None:
                     continue
             else:
+                had_plaintext = True
                 body = row["body"]
                 plain = body.encode("utf-8") if isinstance(body, str) else bytes(body)
                 json.loads(plain)
@@ -390,19 +414,11 @@ def mw_encrypt(db, data, keys, old_keys=None):
                        (secure.encrypt(keys, plain, context), row["provider"], row["word"]))
             report["responses"] += 1
 
-    for path in secure.shard_paths(secure.mw_dir(data), secure.SUFFIX):
-        blob = path.read_bytes()
-        plain = readable(blob, secure.shard_context(path.stem))
-        if plain is not None:
-            secure.write_mw_shard(data, path.stem, json.loads(plain), keys)
-            report["shards"] += 1
-
-    for path in secure.legacy_shards(data):
-        legacy = load(path)
-        merged = secure.read_mw_shard(data, path.stem, keys)
-        if clash := sorted(merged.keys() & legacy.keys()):
-            raise ValueError(f"{path}: words already in encrypted data: {', '.join(clash[:5])}")
-        secure.write_mw_shard(data, path.stem, {**merged, **legacy}, keys)
+    if had_plaintext:
+        db.execute("VACUUM")
+    db.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+    for letter, records in updates.items():
+        secure.write_mw_shard(data, letter, records, keys)
+    for path in legacy_paths:
         path.unlink()
-        report["legacy_shards"] += 1
     return report
