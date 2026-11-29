@@ -14,13 +14,14 @@ For joint commits, use `functioner <18595686+functioner@users.noreply.github.com
 as the primary author and add `Co-authored-by: Codex <codex@openai.com>` to the
 commit message. Use the learner’s preferred identity if they specify one.
 Use the identity of the collaborator who runs `git commit` as the committer.
-When Codex runs it locally, use `Codex <codex@local.invalid>` as the committer.
+When Codex runs it locally, use `Codex <codex@openai.com>` as the committer so
+GitHub can link the committer to the same Codex profile as the co-author.
 Keep the identity settings scoped to the commit command. For learner-only
 commits, use the learner’s ordinary Git identity.
 
 ```sh
 GIT_AUTHOR_NAME=functioner GIT_AUTHOR_EMAIL=18595686+functioner@users.noreply.github.com \
-GIT_COMMITTER_NAME=Codex GIT_COMMITTER_EMAIL=codex@local.invalid \
+GIT_COMMITTER_NAME=Codex GIT_COMMITTER_EMAIL=codex@openai.com \
 git commit -m "Describe the change" -m "Co-authored-by: Codex <codex@openai.com>"
 ```
 
