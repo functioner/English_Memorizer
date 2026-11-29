@@ -1,6 +1,6 @@
 # English Memorizer
 
-A local GRE vocabulary dataset and spaced-repetition tool. The checked-in dataset covers **8,216 distinct headwords** from the three requested GRE-CN lists. It records each source occurrence and leaves dictionary fields open for the enrichment workflow. The tool needs only Python 3.9 or newer and its standard library, so it runs unchanged on Ubuntu and macOS.
+A local GRE vocabulary dataset and spaced-repetition tool. The checked-in dataset preserves **8,216 source headwords** from the three GRE-CN lists. Reviewed spelling decisions give **8,211 study headwords** while keeping the original source references. The tool needs only Python 3.9 or newer and its standard library, so it runs unchanged on Ubuntu and macOS.
 
 ## Start studying in Codex
 
@@ -24,6 +24,8 @@ and use `./memo seed --from-dir /path/to/csvs` with the upstream filenames. Use
 reviews and comments. Set `MEMO_TZ=America/Los_Angeles` for Pacific daily counts.
 
 ## Dataset and enrichment
+
+Ask Codex to **“Review questionable headwords before enrichment”** to check spelling variants and cached dictionary misses. Codex compares the source glosses and records evidence-backed corrections, consolidations, or exclusions. [Headword workflow](docs/dataset.md#review-spellings-before-or-during-enrichment)
 
 `data/English/words/` contains 26 UTF-8 JSON files with normalized headwords as object keys. Each word occupies one line, so edits and Git diffs stay localized. `data/English/sources.json` records the source revision, counts and checksums. The [data guide](docs/dataset.md) covers source repairs, provider permissions, daily collection, and sense-by-sense curation. Run `./memo audit` to see which meanings, thesaurus links, or pronunciation records still need attention.
 

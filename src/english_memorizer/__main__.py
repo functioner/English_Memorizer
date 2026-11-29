@@ -9,7 +9,7 @@ from contextlib import closing, nullcontext
 from pathlib import Path
 from zoneinfo import ZoneInfoNotFoundError
 
-from . import providers, secure, store
+from . import headwords, providers, secure, store
 from .dataset import DATA, ROOT, key, load, seed, shards, write_lock
 from .schedule import RATINGS
 
@@ -36,12 +36,26 @@ def parser():
     cmd = commands.add_parser("seed", help="rebuild source evidence from the three pinned GRE inputs")
     cmd.add_argument("--from-dir", type=Path, help="use exact upstream CSV basenames in this directory")
 
+    cmd = commands.add_parser("headwords", help="audit and resolve spelling issues")
+    actions = cmd.add_subparsers(required=True, dest="headword_action")
+    action = actions.add_parser("scan", help="inspect spelling patterns, source glosses, and optional cached misses")
+    action.add_argument("word", nargs="?")
+    action.add_argument("--include-reviewed", action="store_true")
+    action.add_argument("--cached", action="store_true", help="include existing dictionary misses without requesting data")
+    action = actions.add_parser("set", help="record or reset a headword decision")
+    action.add_argument("word")
+    action.add_argument("kind", choices=(*headwords.KINDS, "reset"))
+    action.add_argument("--to", metavar="HEADWORD")
+    action.add_argument("--reason")
+
     cmd = commands.add_parser("fetch", help="fetch one licensed provider in a resumable batch")
     cmd.add_argument("provider", choices=providers.PROVIDERS)
     cmd.add_argument("--limit", type=at_least(1), default=100)
     cmd.add_argument("--daily-limit", type=at_least(1), help="rolling 24-hour cap for this provider")
-    cmd.add_argument("--word", action="append", help="target one or more specific headwords")
-    cmd.add_argument("--query", help="alternate provider spelling for a single --word")
+    scope = cmd.add_mutually_exclusive_group()
+    scope.add_argument("--word", action="append", help="target one or more specific headwords")
+    scope.add_argument("--form", help="fetch an explicitly reviewed variant with its own spelling")
+    cmd.add_argument("--query", help="alternate provider spelling for a single --word or --form")
     cmd.add_argument("--refresh", action="store_true", help="request already cached entries again")
 
     cmd = commands.add_parser("candidates", help="inspect GRE evidence and dictionary sense IDs")
@@ -98,10 +112,17 @@ def parser():
 
 
 def checked_words(data, requested):
-    words = shards(data / "words")
-    if not words:
-        raise ValueError("No word shards. Run seed first.")
-    selected = list(dict.fromkeys(key(word) for word in requested)) if requested else sorted(words)
+    words, rules = headwords.catalog(data)
+
+    def lookup(word):
+        term = key(word)
+        if term not in rules or rules[term]["kind"] == "keep":
+            return term
+        target = rules[term].get("target")
+        if target is None:
+            raise ValueError(f"{term!r} was excluded from study. Inspect it with headwords scan.")
+        return target
+    selected = list(dict.fromkeys(lookup(word) for word in requested)) if requested else sorted(words)
     if unknown := set(selected) - words.keys():
         raise ValueError(f"Unknown word(s): {', '.join(sorted(unknown))}")
     return words, selected
@@ -109,16 +130,23 @@ def checked_words(data, requested):
 
 def enrichment(args):
     requested = args.word if args.command == "fetch" else getattr(args, "words", None)
-    words, selected = checked_words(args.data, requested)
     cache = args.data / "local" / "responses.sqlite3"
     guard = nullcontext() if args.command == "candidates" else write_lock(args.data)
     needs_keys = args.command in ("candidates", "curate") or (
         args.command == "fetch" and args.provider in providers.MW_PROVIDERS)
     keys = secure.load_keys(required=True) if needs_keys else None
     with guard, closing(providers.connect_cache(cache)) as db:
+        words, selected = checked_words(args.data, requested)
+        variants = {form for record in words.values()
+                    for form, rule in record.get("headword_forms", {}).items() if rule["kind"] == "variant"}
         if args.command == "fetch":
-            if args.query is not None and len(args.word or []) != 1:
-                raise ValueError("--query requires exactly one --word")
+            if args.form is not None:
+                form = key(args.form)
+                if form not in variants:
+                    raise ValueError("--form requires a reviewed variant. Use --word for a canonical headword.")
+                selected = [form]
+            if args.query is not None and args.form is None and len(args.word or []) != 1:
+                raise ValueError("--query requires exactly one --word or --form")
             is_mw = args.provider in ("collegiate", "thesaurus")
             daily = args.daily_limit if args.daily_limit is not None else (1000 if is_mw else 100)
             return providers.fetch(db, args.provider, selected, args.limit, daily,
@@ -139,10 +167,11 @@ def enrichment(args):
                         (word in fetched["thesaurus"] and not record.get("thesaurus_reviewed"))
                     )
                 ][:args.pending]
-            return [providers.candidates(db, args.data, word, words[word], keys) for word in selected]
+            evidence = shards(args.data / "local" / "evidence")
+            return [providers.candidates(db, args.data, word, words[word], keys, evidence) for word in selected]
         if args.command == "curate":
             return {"words_written": providers.curate(db, args.data, words, load(args.file), keys)}
-        return {"words_written": providers.save_pronunciations(db, args.data, selected)}
+        return {"words_written": providers.save_pronunciations(db, args.data, [*selected, *sorted(variants)])}
 
 
 def study(db, args):
@@ -175,7 +204,8 @@ def study(db, args):
             if source.get("example"):
                 print(f"    {source['example']}")
         for item in entry["pronunciations"]:
-            print(f"  {item['dialect']} /{item['ipa']}/ {item['audio_url'] or ''}")
+            spelling = f" ({item['spelling']})" if item.get("spelling") else ""
+            print(f"  {item['dialect']}{spelling} /{item['ipa']}/ {item['audio_url'] or ''}")
         if entry["comments"]:
             print(f"  Your comment: {entry['comments']}")
         print(f"  Next review {result['due_at']}\n")
@@ -186,6 +216,17 @@ def execute(args):
     if command == "seed":
         with write_lock(args.data):
             return seed(args.data, args.from_dir)
+    if command == "headwords":
+        if args.headword_action == "set":
+            with write_lock(args.data):
+                return headwords.write_decision(args.data, args.word, args.kind, args.to, args.reason)
+        result = headwords.scan(args.data, args.word, args.include_reviewed)
+        cache = args.data / "local" / "responses.sqlite3"
+        if args.cached and cache.is_file():
+            with closing(providers.connect_cache(cache)) as db:
+                result["cached_dictionary_misses"] = providers.cached_misses(
+                    db, headwords.read_rules(args.data), args.word, args.include_reviewed, secure.load_keys())
+        return result
     if command == "audit":
         return store.audit(args.data, args.sample, secure.load_keys())
     if command == "mw-encrypt":
@@ -200,13 +241,19 @@ def execute(args):
         raise ValueError("Build the SQLite database first.")
     with closing(store.connect(args.db)) as db:
         if command == "build":
-            result = store.build(db, args.data, args.source_fallback, secure.load_keys())
+            with write_lock(args.data):
+                result = store.build(db, args.data, args.source_fallback, secure.load_keys())
             if result["merriam_webster"].startswith("locked"):
                 print("Warning: encrypted Merriam-Webster entries were skipped because the keys "
                       "are not configured.", file=sys.stderr)
             return result
         if command == "stats":
-            return store.stats(db, args.tz)
+            stats = store.stats(db, args.tz)
+            if store.headwords_changed(db, args.data):
+                stats["headword_rebuild_needed"] = True
+            return stats
+        if store.headwords_changed(db, args.data):
+            raise ValueError("Headword decisions changed. Rebuild the same study database to apply them and keep progress.")
         if command in ("next", "answer", "study", "show", "links"):
             if db.execute("PRAGMA user_version").fetchone()[0] == 0:
                 raise ValueError("Build the SQLite database with this version before studying or looking up words. "

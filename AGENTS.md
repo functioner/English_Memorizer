@@ -54,4 +54,14 @@ distinctions and examples. Export comments only when requested.
 
 ## Curate the dataset
 
+When the learner asks Codex to review headwords, run `headwords scan` or
+`headwords scan WORD` yourself. After enrichment batches, inspect cached misses with
+`headwords scan --cached` when the provider keys are available. Treat spelling
+similarity and provider suggestions as leads. Compare the original glosses, part of
+speech, and a dictionary entry before recording a correction, variant, exclusion,
+or decision to keep both words. Leave ambiguous entries unresolved. Use the
+canonical headword for fetch and curation and preserve every applicable source row.
+If decisions change, rebuild the same study database with its usual fallback option
+before resuming study.
+
 Read [the dataset guide](docs/dataset.md). Use `candidates` to compare the pinned GRE glosses and examples with Merriam-Webster candidate senses. Align by meaning and part of speech and check each sense in a multi-meaning row. Preserve prior correct choices when revising a decision. Use `unmatched` with a reason where a source sense remains uncovered. Keep pronunciation variants tied to their provider dialects. Keep provider responses and licensed data in the ignored local directory. Merriam-Webster data is stored only in encrypted form. Never print, copy, or commit `config/merriam-webster.json` or the key values, and never write decrypted Merriam-Webster output to tracked files.

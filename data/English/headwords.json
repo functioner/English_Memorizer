@@ -1,0 +1,43 @@
+{
+  "adlib": {
+    "kind": "correction",
+    "reason": "The GRE gloss describes the verb for speaking or performing spontaneously. Standard spelling: https://www.merriam-webster.com/dictionary/ad-lib",
+    "target": "ad-lib"
+  },
+  "cliche": {
+    "kind": "variant",
+    "reason": "Both source glosses cover the familiar expression or its adjectival use. Merriam-Webster lists the unaccented spelling: https://www.merriam-webster.com/dictionary/cliche",
+    "target": "cliché"
+  },
+  "draft": {
+    "kind": "keep",
+    "reason": "The source rows cover a preliminary document, drafting, and a bank draft. Keep these senses distinct from the airflow and quantity glosses under draught."
+  },
+  "draught": {
+    "kind": "keep",
+    "reason": "The source row covers airflow and a measure or quantity. Keep this card separate from the document and financial senses of draft."
+  },
+  "gloss-over": {
+    "kind": "correction",
+    "reason": "Both GRE rows describe the phrasal verb. Standard spelling: https://www.merriam-webster.com/dictionary/gloss%20over",
+    "target": "gloss over"
+  },
+  "hardbitten": {
+    "kind": "correction",
+    "reason": "Both source glosses describe toughness or tenacity. Standard spelling: https://www.merriam-webster.com/dictionary/hard-bitten",
+    "target": "hard-bitten"
+  },
+  "pretence": {
+    "kind": "variant",
+    "reason": "Merriam-Webster lists pretence as a variant. Retain both lists' senses on the same card: https://www.merriam-webster.com/dictionary/pretence",
+    "target": "pretense"
+  },
+  "timber": {
+    "kind": "keep",
+    "reason": "The source row concerns wood and personal qualities. Timbre is a different word about sound."
+  },
+  "timbre": {
+    "kind": "keep",
+    "reason": "The source row concerns tone quality. Timber is a different word about wood and personal qualities."
+  }
+}

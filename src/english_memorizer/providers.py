@@ -11,7 +11,7 @@ from urllib.parse import quote, urlencode
 from urllib.request import Request, urlopen
 
 from . import secure
-from .dataset import bucket, dump, https_context, key, load, network_error, write_shard
+from .dataset import bucket, dump, https_context, key, load, network_error, shards, write_shard
 
 PROVIDERS = ("collegiate", "thesaurus", "en-gb", "en-us")
 MW_PROVIDERS = ("collegiate", "thesaurus")
@@ -84,7 +84,7 @@ def save_response(db, provider, word, lookup, body, keys=None):
 
 def fetch(db, provider, words, limit, daily_limit, query=None, refresh=False, keys=None):
     if query is not None and len(words) != 1:
-        raise ValueError("--query requires exactly one --word")
+        raise ValueError("--query requires exactly one lookup")
     base, params, auth = request_settings(provider, keys)
     report = {"provider": provider, "attempted": 0, "saved": 0, "missing": 0}
     for word in words:
@@ -142,6 +142,22 @@ def response_for(db, provider, word, keys=None):
     row = db.execute("SELECT query, body FROM response WHERE provider = ? AND word = ?",
                      (provider, word)).fetchone()
     return (row["query"], decode_body(provider, word, row["body"], keys)) if row else (word, None)
+
+
+def cached_misses(db, rules, word, include_reviewed, keys):
+    selected = key(word) if word is not None else None
+    result = []
+    for row in db.execute("SELECT * FROM response WHERE provider = 'collegiate' ORDER BY word"):
+        term = row["word"]
+        if selected is not None and term != selected and rules.get(term, {}).get("target") != selected:
+            continue
+        if selected is None and not include_reviewed and term in rules:
+            continue
+        body = decode_body("collegiate", term, row["body"], keys)
+        if not mw_candidates(body, row["query"]):
+            result.append({"word": term, "lookup": row["query"],
+                           "suggestions": [item for item in body if isinstance(item, str)]})
+    return result
 
 
 def nodes(obj):
@@ -271,10 +287,15 @@ def source_refs(record):
     return {f"{name}:{row}" for name, rows in record["sources"].items() for row in rows}
 
 
-def candidates(db, data, word, record, keys):
-    evidence_path = data / "local" / "evidence" / f"{bucket(word)}.json"
-    evidence = load(evidence_path).get(word, {}) if evidence_path.exists() else {}
-    result = {"word": word, "source_rows": sorted(source_refs(record)), "evidence": evidence}
+def candidates(db, data, word, record, keys, evidence=None):
+    if evidence is None:
+        evidence = shards(data / "local" / "evidence")
+    forms = record.get("headword_forms", {})
+    result = {"word": word, "source_rows": sorted(source_refs(record)),
+              "headword_forms": forms, "evidence": {
+                  ref: details for form in (word, *forms)
+                  for ref, details in evidence.get(form, {}).items()
+              }}
     for provider in MW_PROVIDERS:
         lookup, body = response_for(db, provider, word, keys)
         result[provider] = {
@@ -282,11 +303,27 @@ def candidates(db, data, word, record, keys):
             "senses": mw_candidates(body, lookup),
             "suggestions": [item for item in body or [] if isinstance(item, str)],
         }
+        for form, rule in forms.items():
+            form_lookup, form_body = response_for(db, provider, form, keys)
+            if form_body is None:
+                continue
+            previous_lookup = result[provider].setdefault("form_lookups", {})
+            previous_lookup[form] = {
+                "lookup": form_lookup,
+                "suggestions": [item for item in form_body if isinstance(item, str)],
+            }
+            if rule["kind"] == "variant" or key(form_lookup) == word:
+                for ident, sense in mw_candidates(form_body, form_lookup).items():
+                    result[provider]["senses"].setdefault(ident, {**sense, "lookup_form": form})
     if secure.legacy_shards(data):
         raise ValueError("Plaintext Merriam-Webster data found in local/curated. Run `./memo mw-encrypt`.")
     previous = secure.read_mw_shard(data, bucket(word), keys).get(word)
     if previous:
         result["previous_decision"] = previous.get("decision")
+    for form in forms:
+        old = secure.read_mw_shard(data, bucket(form), keys).get(form)
+        if old and old.get("decision"):
+            result.setdefault("previous_form_decisions", {})[form] = old["decision"]
     return result
 
 
@@ -312,12 +349,13 @@ def save_pronunciations(db, data, words):
 
 def curate(db, data, words, decisions, keys):
     groups = {}
+    evidence = shards(data / "local" / "evidence")
     for word, decision in decisions.items():
         if word not in words:
             raise ValueError(f"Unknown headword {word!r}")
         if not isinstance(decision, dict) or set(decision) - {"rows", "thesaurus", "unmatched"}:
             raise ValueError(f"{word}: expected rows, thesaurus and optional unmatched mappings")
-        available = candidates(db, data, word, words[word], keys)
+        available = candidates(db, data, word, words[word], keys, evidence)
         dictionary = available["collegiate"]["senses"]
         thesaurus = available["thesaurus"]["senses"]
         rows = decision.get("rows", {})

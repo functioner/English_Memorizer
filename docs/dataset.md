@@ -15,6 +15,55 @@ The importer reads logical CSV rows, so a quoted multiline cell stays in the sam
 
 `./memo seed` checks the existing union and manifest before writing evidence under `data/English/local/evidence/`. The tracked shards hold keys, spellings, row references, lists for enriched fields, and the portable comment. The curated Merriam-Webster entries are in `data/English/merriam-webster/*.enc`, encrypted with your Merriam-Webster keys (see below). Git ignores these binary shards. Transfer them privately to authorized machines with the matching keys. The private `local/pronunciations/` shards hold Oxford IPA and audio URLs. Copy them to any instance authorized to use them before building its SQLite database.
 
+## Review spellings before or during enrichment
+
+The original word shards and manifest remain the record of the pinned CSVs.
+[Headword decisions](../data/English/headwords.json) are a separate, versioned list
+keyed by original spelling. Initial decisions consolidate five duplicate cards
+into `ad-lib`, `cliché`, `gloss over`, `hard-bitten`, and `pretense`. That leaves
+8,211 study headwords and preserves all 12,157 source references.
+
+Ask Codex **“Review questionable headwords before enrichment”** or **“Check the
+dictionary misses from this batch.”** It can also investigate a particular word.
+The offline scan flags similar punctuation, accents, and common spelling patterns.
+The per-word scan includes nearby GRE spellings and their glosses. The optional cache
+check adds existing Merriam-Webster misses and suggestions without issuing requests.
+
+```sh
+./memo headwords scan
+./memo headwords scan 'gloss-over'
+./memo headwords scan --cached
+```
+
+Use the GRE meanings and parts of speech to verify each proposed change. A
+dictionary miss or similar spelling is a lead. For example, the GRE rows for
+`draft` and `draught` teach different senses, so both have study cards.
+
+| Decision | Effect |
+| --- | --- |
+| `variant --to HEADWORD` | Share one card and display the original as a valid alternate spelling |
+| `correction --to HEADWORD` | Study the corrected spelling and retain the original in source provenance |
+| `exclude` | Omit an invalid or out-of-scope entry while retaining its source rows |
+| `keep` | Record the reason for keeping a flagged spelling or distinct word |
+| `reset` | Remove the decision and make the original eligible for review again |
+
+For example, `./memo headwords set 'gloss-over' correction --to 'gloss over' --reason 'The two source rows describe the phrasal verb'` records the rationale. A target may be a verified correction absent from the original lists. A canonical target must be active and cannot have an onward alias.
+
+New provider batches target the canonical keys. `candidates` shows all merged
+source rows, previous decisions, and available cached variant senses. Existing
+reviewed entries carry forward for rows the canonical decision has yet to cover.
+To collect a valid alternate spelling separately, use `fetch PROVIDER --form WORD`.
+Oxford variants collected this way are labeled with their spelling on the same card.
+Rebuild the same study database after changes. Use `./memo build --source-fallback`
+if you study the original GRE glosses. Lookups by either spelling open the same card.
+Merged forms share reviews and comments, and the most recent review controls their
+next due date. Comments for corrected headwords outside the original lists export to
+`data/English/headword-comments.json`. The original
+review events and note revisions are retained. Excluded words leave the study queue
+and retain their prior history on disk. Resetting a merge restores the original card
+for future study, with the previously consolidated review history still on the
+canonical card.
+
 ## Daily dictionary batches
 
 Merriam-Webster requires written approval for automated queries. Confirm the applicable storage and use rights for the collection workflow with the provider. Its published non-commercial quota is 1,000 queries per reference work per day, with up to two reference works. This tool uses the Collegiate Dictionary and Collegiate Thesaurus. [Merriam-Webster API terms](https://dictionaryapi.com/info/terms-of-service)

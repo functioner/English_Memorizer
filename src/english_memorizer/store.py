@@ -9,8 +9,8 @@ from collections import defaultdict
 from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
 
-from . import secure
-from .dataset import bucket, dump, key, load, shards, write_shard
+from . import headwords, secure
+from .dataset import atomic_text, bucket, dump, key, load, shards, write_shard
 from .providers import source_refs
 from .schedule import next_review
 
@@ -26,6 +26,8 @@ CREATE INDEX IF NOT EXISTS edge_target ON edge(target);
 CREATE TABLE IF NOT EXISTS licensed_edge (
     target BLOB NOT NULL, origin TEXT NOT NULL, PRIMARY KEY (target, origin)
 );
+CREATE TABLE IF NOT EXISTS headword_alias (word TEXT PRIMARY KEY, target TEXT);
+CREATE TABLE IF NOT EXISTS headword_config (slot INTEGER PRIMARY KEY CHECK (slot = 1), digest TEXT);
 CREATE TABLE IF NOT EXISTS progress (
     word TEXT PRIMARY KEY, reviewed INTEGER NOT NULL, due INTEGER NOT NULL,
     stability REAL NOT NULL, difficulty REAL NOT NULL
@@ -65,33 +67,68 @@ def mw_status(data, keys):
     return "decrypted" if keys is not None else "locked: Merriam-Webster keys not configured"
 
 
-def snapshot(data, fallback=False, keys=None):
-    base = shards(data / "words")
-    if not base:
-        raise ValueError("No word shards. Run seed first.")
+def inherited_curation(word, forms, curated):
+    own = curated.get(word, {})
+    meanings = {item["id"]: item for item in own.get("meanings", [])}
+    unmatched = dict(own.get("unmatched", {}))
+    relations = list(own.get("relations", []))
+    handled = set(unmatched) | {ref for item in meanings.values() for ref in item["source_rows"]}
+    pending_thesaurus = False
+    for form in forms:
+        previous = curated.get(form, {})
+        inherited = set()
+        for item in previous.get("meanings", []):
+            refs = set(item["source_rows"]) - handled
+            if refs:
+                ident = item["id"]
+                meanings[ident] = {**item, "source_rows": sorted(
+                    refs | set(meanings.get(ident, {}).get("source_rows", [])))}
+                inherited.add(ident)
+        for ref, detail in previous.get("unmatched", {}).items():
+            if ref not in handled:
+                unmatched[ref] = detail
+        for edge in previous.get("relations", []):
+            relevant = sorted(inherited.intersection(edge["meaning_ids"]))
+            if relevant:
+                relation = {**edge, "meaning_ids": relevant}
+                if relation not in relations:
+                    relations.append(relation)
+        pending_thesaurus |= bool(inherited and not previous.get("thesaurus_reviewed"))
+    return {"meanings": list(meanings.values()), "unmatched": unmatched, "relations": relations,
+            "thesaurus_reviewed": bool(own.get("thesaurus_reviewed") and not pending_thesaurus)}
+
+
+def snapshot(data, fallback=False, keys=None, catalog=None):
+    raw = shards(data / "words")
+    base, _ = headwords.catalog(data, raw) if catalog is None else catalog
     curated = secure.mw_shards(data, keys)
     pronunciation = shards(data / "local" / "pronunciations")
     evidence = shards(data / "local" / "evidence") if fallback else {}
-    if fallback and evidence.keys() != base.keys():
+    if fallback and evidence.keys() != raw.keys():
         raise ValueError("The full source evidence is required for fallback. Run seed first.")
-    for overlay in (curated, pronunciation):
-        if overlay.keys() - base.keys():
-            raise ValueError("Local data contains entries outside the GRE union")
     for word, base_record in base.items():
-        record = {**base_record, **curated.get(word, {})}
-        record.pop("decision", None)
-        record["_licensed"] = word in curated
+        record = dict(base_record)
+        forms = record.get("headword_forms", {})
+        record["_licensed"] = word in curated or any(form in curated for form in forms)
+        if record["_licensed"]:
+            record.update(inherited_curation(word, forms, curated))
         accent_data = pronunciation.get(word, {})
         record["pronunciations"] = [
             variant for variants in accent_data.values() for variant in variants
-        ] if accent_data else base_record["pronunciations"]
+        ] if accent_data else list(base_record["pronunciations"])
+        for form, rule in forms.items():
+            if rule["kind"] == "variant":
+                record["pronunciations"].extend(
+                    {**variant, "spelling": form}
+                    for variants in pronunciation.get(form, {}).values() for variant in variants
+                )
         covered = {ref for meaning in record["meanings"] for ref in meaning["source_rows"]}
         record["pending_source_rows"] = sorted(
             source_refs(record) - covered - record.get("unmatched", {}).keys()
         )
         if fallback:
             record["source_glosses"] = {
-                ref: details for ref, details in evidence[word].items()
+                ref: details for form in (word, *forms) for ref, details in evidence.get(form, {}).items()
                 if ref not in covered or ref in record.get("unmatched", {})
             }
         yield word, record
@@ -128,28 +165,66 @@ def record_note(db, word, text, version, author, reason):
                (word, version, int(time.time()), author, reason, text))
 
 
+def update_aliases(db, raw, rules):
+    previous = dict(db.execute("SELECT word, target FROM headword_alias"))
+    db.execute("DELETE FROM headword_alias")
+    for form, rule in rules.items():
+        if rule["kind"] == "keep":
+            continue
+        target = rule.get("target")
+        db.execute("INSERT INTO headword_alias VALUES (?, ?)", (form, target))
+        if target is None or previous.get(form) == target:
+            continue
+        db.execute("""
+            INSERT INTO progress SELECT ?, reviewed, due, stability, difficulty FROM progress WHERE word = ?
+            ON CONFLICT(word) DO UPDATE SET reviewed = excluded.reviewed, due = excluded.due,
+                stability = excluded.stability, difficulty = excluded.difficulty
+            WHERE excluded.reviewed > progress.reviewed
+               OR (excluded.reviewed = progress.reviewed AND excluded.due < progress.due)
+        """, (target, form))
+        db.execute("DELETE FROM progress WHERE word = ?", (form,))
+        db.execute("UPDATE review SET word = ? WHERE word = ?", (target, form))
+        db.execute("UPDATE pending SET word = ? WHERE word = ?", (target, form))
+        db.execute("""
+            UPDATE review SET is_new = 0 WHERE word = ? AND is_new = 1 AND token != (
+                SELECT token FROM review WHERE word = ? AND is_new = 1 ORDER BY reviewed, token LIMIT 1
+            )
+        """, (target, target))
+        note = db.execute("SELECT text FROM note WHERE word = ?", (form,)).fetchone()
+        old_text = note["text"] if note is not None else raw[form]["comments"]
+        new = comment(db, target)
+        if old_text.strip() and f"\n\n{old_text}\n\n" not in f"\n\n{new['text']}\n\n":
+            revised = "\n\n".join(filter(None, (new["text"], old_text)))
+            record_note(db, target, revised, new["version"] + 1, "dataset", f"Imported comment from {form}")
+
+
 def build(db, data, fallback=False, keys=None):
     count = ready_count = 0
+    raw = shards(data / "words")
+    active, rules = headwords.catalog(data, raw)
+    targets = {form: rule.get("target") for form, rule in rules.items()}
     migrate = db.execute("PRAGMA user_version").fetchone()[0] == 0
     with db:
         db.execute("BEGIN IMMEDIATE")
         db.execute("DELETE FROM words")
         db.execute("DELETE FROM edge")
         db.execute("DELETE FROM licensed_edge")
-        for word, record in snapshot(data, fallback, keys):
+        for word, record in snapshot(data, fallback, keys, (active, rules)):
             licensed = record.pop("_licensed")
             ready = bool(record["meanings"] or record.get("source_glosses"))
             priority = hashlib.sha256(word.encode()).hexdigest()
             comments = record.pop("comments")
             payload = dump(record)
+            edges = [(targets.get(term) or term, edge["kind"]) for edge in record["relations"]
+                     if (term := key(edge["word"]))]
             if licensed:
                 payload = secure.encrypt(keys, payload.encode("utf-8"), secure.study_context(word))
                 db.executemany("INSERT OR IGNORE INTO licensed_edge VALUES (?, ?)", (
-                    (secure.target_digest(keys, key(edge["word"])), word) for edge in record["relations"]
+                    (secure.target_digest(keys, term), word) for term, _ in edges
                 ))
             else:
                 db.executemany("INSERT OR IGNORE INTO edge VALUES (?, ?, ?)", (
-                    (word, key(edge["word"]), edge["kind"]) for edge in record["relations"]
+                    (word, term, kind) for term, kind in edges
                 ))
             db.execute("INSERT INTO words VALUES (?, ?, ?, ?)", (word, payload, ready, priority))
             old = db.execute("SELECT * FROM note WHERE word = ?", (word,)).fetchone()
@@ -168,7 +243,9 @@ def build(db, data, fallback=False, keys=None):
                 db.execute("UPDATE note SET base = ? WHERE word = ?", (comments, word))
             count += 1
             ready_count += ready
+        update_aliases(db, raw, rules)
         db.execute("DELETE FROM pending WHERE word NOT IN (SELECT word FROM words WHERE ready = 1)")
+        db.execute("INSERT OR REPLACE INTO headword_config VALUES (1, ?)", (rules_digest(rules),))
     if migrate:
         db.execute("VACUUM")
         db.execute("PRAGMA user_version = 1")
@@ -176,7 +253,27 @@ def build(db, data, fallback=False, keys=None):
     return {"words": count, "studyable": ready_count, "merriam_webster": mw_status(data, keys)}
 
 
+def rules_digest(rules):
+    return hashlib.sha256(json.dumps(rules, sort_keys=True).encode()).hexdigest()
+
+
+def headwords_changed(db, data):
+    recorded = db.execute("SELECT digest FROM headword_config WHERE slot = 1").fetchone()
+    rules = headwords.read_rules(data)
+    return (recorded["digest"] != rules_digest(rules)) if recorded else bool(rules)
+
+
+def resolve_word(db, word):
+    alias = db.execute("SELECT target FROM headword_alias WHERE word = ?", (word,)).fetchone()
+    if alias is None:
+        return word
+    if alias["target"] is None:
+        raise ValueError(f"{word!r} was excluded from study. See the headword decisions for its source references.")
+    return alias["target"]
+
+
 def lookup(db, word, keys=None):
+    word = resolve_word(db, word)
     row = db.execute("""SELECT words.payload, note.text, note.version
                         FROM words JOIN note USING(word) WHERE word = ?""", (word,)).fetchone()
     if row is None:
@@ -191,8 +288,11 @@ def lookup(db, word, keys=None):
 
 
 def links(db, word, keys=None):
+    word = resolve_word(db, word)
     entry = lookup(db, word, keys)
-    targets = sorted({(edge["kind"], key(edge["word"])) for edge in entry["relations"]})
+    aliases = dict(db.execute("SELECT word, target FROM headword_alias"))
+    targets = sorted({(edge["kind"], aliases.get(term) or term) for edge in entry["relations"]
+                      if (term := key(edge["word"]))})
     outgoing = [
         {"word": target, "kind": kind, "in_dataset": int(db.execute(
             "SELECT 1 FROM words WHERE word = ?", (target,)
@@ -213,7 +313,10 @@ def links(db, word, keys=None):
         for (origin,) in db.execute("SELECT origin FROM licensed_edge WHERE target = ?",
                                     (secure.target_digest(keys, word),)):
             match = lookup(db, origin, keys)
-            incoming.update((origin, edge["kind"]) for edge in match["relations"] if key(edge["word"]) == word)
+            for edge in match["relations"]:
+                term = key(edge["word"])
+                if (aliases.get(term) or term) == word:
+                    incoming.add((origin, edge["kind"]))
     return {"word": word, "outgoing": outgoing, "incoming": [
         {"word": origin, "kind": kind} for origin, kind in sorted(incoming, key=lambda item: (item[1], item[0]))
     ]}
@@ -228,11 +331,19 @@ def comment(db, word):
 
 
 def note_history(db, word):
+    word = resolve_word(db, word)
     current = comment(db, word)
     edits = db.execute("SELECT version, edited, author, reason, text FROM note_history "
                        "WHERE word = ? ORDER BY version", (word,))
-    return {"word": word, "text": current["text"], "version": current["version"],
+    result = {"word": word, "text": current["text"], "version": current["version"],
             "history": [dict(row) for row in edits]}
+    archived = db.execute("""
+        SELECT note_history.* FROM headword_alias JOIN note_history USING(word)
+        WHERE target = ? ORDER BY word, version
+    """, (word,)).fetchall()
+    if archived:
+        result["headword_history"] = [dict(row) for row in archived]
+    return result
 
 
 def edit_note(db, word, text, version, author, reason, append=False):
@@ -242,6 +353,7 @@ def edit_note(db, word, text, version, author, reason, append=False):
         raise ValueError("Comment to append cannot be blank")
     with db:
         db.execute("BEGIN IMMEDIATE")
+        word = resolve_word(db, word)
         current = comment(db, word)
         if version is not None and current["version"] != version:
             raise ValueError("Comment changed. Read note history for the current version.")
@@ -258,16 +370,26 @@ def export_notes(db, data):
         for row in db.execute("SELECT note.* FROM note JOIN words USING(word) WHERE text != base"):
             groups[bucket(row["word"])][row["word"]] = row
         changes = {}
+        overrides = headwords.comment_overrides(data)
+        override_changed = False
         for letter, group in groups.items():
             path = data / "words" / f"{letter}.json"
-            shard = load(path)
+            shard = load(path) if path.exists() else {}
             for word, row in group.items():
-                if shard[word]["comments"] not in (row["text"], row["base"]):
+                current = shard[word]["comments"] if word in shard else overrides.get(word, "")
+                if current not in (row["text"], row["base"]):
                     raise ValueError(f"Comment conflict for {word!r}. Reconcile it before exporting.")
-                shard[word]["comments"] = row["text"]
-            changes[path] = shard
+                if word in shard:
+                    shard[word]["comments"] = row["text"]
+                    changes[path] = shard
+                else:
+                    overrides[word] = row["text"]
+                    override_changed = True
         for path, shard in changes.items():
             write_shard(path, shard)
+        if override_changed:
+            atomic_text(data / "headword-comments.json",
+                        json.dumps(overrides, ensure_ascii=False, sort_keys=True, indent=2) + "\n")
         db.executemany("UPDATE note SET base = text WHERE word = ?",
                        [(word,) for group in groups.values() for word in group])
     return {"exported": sum(map(len, groups.values()))}

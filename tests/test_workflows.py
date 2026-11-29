@@ -6,7 +6,8 @@ from pathlib import Path
 from unittest.mock import patch
 from urllib.error import HTTPError
 
-from english_memorizer import dataset, providers, secure, store
+from english_memorizer import dataset, headwords, providers, secure, store
+from english_memorizer.__main__ import checked_words
 
 KEYS = secure.MWKeys("dictionary-test-key", "thesaurus-test-key")
 
@@ -157,6 +158,85 @@ class Workflows(unittest.TestCase):
         }]
         matched = providers.mw_candidates([response], "run out")
         self.assertEqual([value["definition"] for value in matched.values()], ["become exhausted"])
+
+    def test_headword_merge_preserves_reviews_comments_and_both_source_rows(self):
+        with closing(store.connect(self.data / "study.sqlite3")) as db:
+            store.build(db, self.data, fallback=True)
+            first = store.prompt(db, 2, "UTC", 1700000000)
+            store.answer(db, first["token"], "yes", 1700000000)
+            second = store.prompt(db, 2, "UTC", 1700000001)
+            store.answer(db, second["token"], "unsure", 1700000001)
+            store.edit_note(db, "allay", "Old note on the spelling.", 0, "learner", "Personal note")
+            headwords.write_decision(self.data, "allay", "variant", "abate", "Test merge")
+            self.assertTrue(store.headwords_changed(db, self.data))
+            store.build(db, self.data, fallback=True)
+            self.assertFalse(store.headwords_changed(db, self.data))
+            entry = store.lookup(db, "allay")
+            self.assertEqual(entry["word"], "abate")
+            self.assertEqual(entry["spellings"], ["abate", "allay"])
+            self.assertEqual(entry["sources"], {"gre3000": [1, 2]})
+            self.assertEqual(set(entry["source_glosses"]), {"gre3000:1", "gre3000:2"})
+            stats = store.stats(db, "UTC", 1700000001)
+            self.assertEqual(stats["introduced_today"], 1)
+            self.assertEqual(stats["ratings_today"], {"unsure": 1, "yes": 1})
+            self.assertEqual(db.execute("SELECT reviewed FROM progress WHERE word = 'abate'").fetchone()[0],
+                             1700000001)
+            self.assertEqual(store.answer(db, first["token"], "yes", 1700000001)["word"], "abate")
+            store.build(db, self.data, fallback=True)
+            notes = store.note_history(db, "allay")
+            self.assertEqual(notes["text"], "Old note on the spelling.")
+            self.assertEqual(notes["headword_history"][0]["author"], "learner")
+        self.assertEqual(checked_words(self.data, ["abate", "allay"])[1], ["abate"])
+
+    def test_correction_to_new_key_and_exclusion(self):
+        headwords.write_decision(self.data, "abate", "correction", "abating", "Test correction")
+        headwords.write_decision(self.data, "allay", "exclude", None, "Test out-of-scope row")
+        with closing(store.connect(self.data / "study.sqlite3")) as db:
+            self.assertEqual(store.build(db, self.data, fallback=True)["studyable"], 1)
+            entry = store.lookup(db, "abate")
+            self.assertEqual(entry["word"], "abating")
+            self.assertEqual(entry["spellings"], ["abating"])
+            self.assertEqual(entry["headword_forms"]["abate"]["sources"], {"gre3000": [1]})
+            with self.assertRaisesRegex(ValueError, "excluded"):
+                store.lookup(db, "allay")
+            store.edit_note(db, "abate", "Note on the corrected word.", 0, "learner", "Personal note")
+            self.assertEqual(store.export_notes(db, self.data)["exported"], 1)
+        self.assertEqual(headwords.comment_overrides(self.data), {"abating": "Note on the corrected word."})
+        self.assertEqual(set(dataset.shards(self.data / "words")), {"abate", "allay"})
+        headwords.write_decision(self.data, "allay", "reset", None, None)
+        self.assertEqual(checked_words(self.data, None)[1], ["abating", "allay"])
+
+    def test_variant_retains_cached_candidates_and_inherits_curated_sense(self):
+        with closing(providers.connect_cache(self.data / "cache.sqlite3")) as cache:
+            providers.save_response(cache, "collegiate", "allay", "allay",
+                                    [mw_entry("allay", ["calm down"])], KEYS)
+            providers.save_response(cache, "collegiate", "abate", "abate", ["abated"], KEYS)
+            alias_entry = providers.candidates(cache, self.data, "allay", self.words["allay"], KEYS)
+            sense_id, = alias_entry["collegiate"]["senses"]
+            providers.curate(cache, self.data, self.words, {
+                "allay": {"rows": {"gre3000:2": [sense_id]}},
+            }, KEYS)
+            headwords.write_decision(self.data, "allay", "variant", "abate", "Test merge")
+            words, _ = headwords.catalog(self.data)
+            candidate = providers.candidates(cache, self.data, "abate", words["abate"], KEYS)
+            self.assertEqual(candidate["collegiate"]["senses"][sense_id]["lookup_form"], "allay")
+            self.assertEqual(candidate["evidence"]["gre3000:2"]["gloss"], "calm or ease")
+            self.assertEqual(providers.cached_misses(cache, {}, None, False, KEYS),
+                             [{"word": "abate", "lookup": "abate", "suggestions": ["abated"]}])
+            providers.save_response(cache, "en-gb", "allay", "allay", {
+                "results": [{"pronunciations": [{"phoneticNotation": "IPA", "phoneticSpelling": "əˈleɪ"}]}],
+            })
+            providers.save_pronunciations(cache, self.data, ["allay"])
+            with closing(store.connect(self.data / "study.sqlite3")) as db:
+                store.build(db, self.data, keys=KEYS)
+                self.assertEqual(store.lookup(db, "abate", KEYS)["meanings"][0]["id"], sense_id)
+                self.assertEqual(store.lookup(db, "abate", KEYS)["pending_source_rows"], ["gre3000:1"])
+                self.assertEqual(store.lookup(db, "abate", KEYS)["pronunciations"][0]["spelling"], "allay")
+                providers.curate(cache, self.data, words, {
+                    "abate": {"unmatched": {"gre3000:2": "Checked again and rejected"}},
+                }, KEYS)
+                store.build(db, self.data, keys=KEYS)
+                self.assertEqual(store.lookup(db, "abate", KEYS)["meanings"], [])
 
 
 class Encryption(unittest.TestCase):
