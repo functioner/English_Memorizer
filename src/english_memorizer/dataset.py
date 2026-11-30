@@ -11,6 +11,7 @@ import ssl
 import unicodedata
 from collections import defaultdict
 from contextlib import contextmanager
+from functools import cache
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 from urllib.parse import quote
@@ -99,12 +100,15 @@ def atomic_text(path, content):
     atomic_bytes(path, content.encode("utf-8"))
 
 
+@cache
 def https_context():
     """Verified TLS context that also works with python.org builds on macOS.
 
     Those builds ship without a CA bundle until "Install Certificates.command"
     is run. When Python has no usable default bundle, fall back to the system
     bundle macOS (and most Linux distributions) provide. Verification stays on.
+    The context is shared: building one per request grows memory by about
+    0.6 MB each time, which adds up over a daily batch.
     """
     context = ssl.create_default_context()
     paths = ssl.get_default_verify_paths()
