@@ -1,4 +1,4 @@
-# English Memorizer
+# Agentic Vocabulary Builder
 
 ## Collaborative Git workflow
 

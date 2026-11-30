@@ -39,7 +39,7 @@ NONSTANDARD = "und"
 @contextmanager
 def input_stream(path, url, compressed=False):
     if path is None:
-        request = Request(url, headers={"User-Agent": "English-Memorizer/1.0"})
+        request = Request(url, headers={"User-Agent": "Agentic-Vocabulary-Builder/1.0"})
         stream = urlopen(request, timeout=90, context=https_context())
     else:
         stream = path.open("rb")

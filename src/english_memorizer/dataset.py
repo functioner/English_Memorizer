@@ -296,7 +296,7 @@ def read_sources(source_dir, manifest_path=None):
     pinned = load(manifest_path)["sources"] if manifest_path is not None and manifest_path.exists() else {}
 
     def fetch(url):
-        request = Request(url, headers={"User-Agent": "English-Memorizer/1.0"})
+        request = Request(url, headers={"User-Agent": "Agentic-Vocabulary-Builder/1.0"})
         try:
             with urlopen(request, timeout=35, context=https_context()) as response:
                 return response.read()

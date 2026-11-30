@@ -1,4 +1,4 @@
-# English Memorizer · 背单词智能体
+# Agentic Vocabulary Builder · 背单词智能体
 
 用 AI 对话背 GRE 单词：一次问一个词，你答记得 / 忘了 / 模糊，它揭晓释义和发音，并按遗忘曲线安排复习。
 
@@ -99,7 +99,7 @@ AI 在后台调用 `./memo` 的 JSON 命令，令牌（token）不会展示给�
 
 ## 中文简介
 
-English Memorizer 是一个 GRE 背单词工具。在 Codex 或 Claude Code 的对话里，AI
+Agentic Vocabulary Builder 是一个 GRE 背单词智能体。在 Codex 或 Claude Code 的对话里，AI
 每次只问一个词：“还记得 ‹单词› 的意思吗？”你回答 **记得 / 忘了 / 模糊**，它再揭晓
 释义、音标和真人发音，并用记忆模型安排下一次复习。
 

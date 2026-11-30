@@ -208,7 +208,7 @@ on the study host.
 ### Back up an enrichment batch
 
 Enrich from one checkout so batches and the quota ledger stay together. From
-the English Memorizer root, switch the asset checkout from the pinned commit to
+the repository root, switch the asset checkout from the pinned commit to
 its `main` branch before a new batch. If you have an interrupted batch or
 uncommitted asset changes, finish backing them up before switching versions.
 

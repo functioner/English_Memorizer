@@ -83,7 +83,7 @@ class Diagram:
 
 
 def pipeline():
-    d = Diagram(680, 610, "How English Memorizer works",
+    d = Diagram(680, 610, "How Agentic Vocabulary Builder works",
                 "Seven GRE word lists provide GRE glosses and 12,070 headwords. Headwords are fetched from "
                 "Merriam-Webster and curated against the GRE meanings. GRE glosses, curated senses, and "
                 "pronunciations from Wiktionary and ipa-dict are built into the study database, which drives "
