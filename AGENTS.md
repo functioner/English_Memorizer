@@ -2,9 +2,9 @@
 
 ## Collaborative Git workflow
 
-The learner (`functioner`) and ChatGPT/Codex collaborate on changes in this
-repository. Either collaborator may edit the files. Codex may create local
-commits for completed work. Review the diff, preserve each collaborator’s work,
+The learner (`functioner`), ChatGPT/Codex, and Claude collaborate on changes in
+this repository. Any collaborator may edit the files. Codex and Claude may create
+local commits for completed work. Review the diff, preserve each collaborator’s work,
 run the relevant checks, and stage only files that belong to the task. Keep
 commits focused and report their hashes. Keep credentials and ignored local
 data out of commits. Push or rewrite history only at the learner’s explicit
@@ -23,6 +23,19 @@ commits, use the learner’s ordinary Git identity.
 GIT_AUTHOR_NAME=functioner GIT_AUTHOR_EMAIL=18595686+functioner@users.noreply.github.com \
 GIT_COMMITTER_NAME=Codex GIT_COMMITTER_EMAIL=codex@openai.com \
 git commit -m "Describe the change" -m "Co-authored-by: Codex <codex@openai.com>"
+```
+
+Claude is a contributor to this repository, and GitHub lists only commit authors
+as contributors. When Claude makes a commit, use `Claude <noreply@anthropic.com>`
+as both author and committer, and credit the learner with
+`Co-authored-by: functioner <18595686+functioner@users.noreply.github.com>`.
+Keep any session link the Claude client adds.
+
+```sh
+GIT_AUTHOR_NAME=Claude GIT_AUTHOR_EMAIL=noreply@anthropic.com \
+GIT_COMMITTER_NAME=Claude GIT_COMMITTER_EMAIL=noreply@anthropic.com \
+git commit -m "Describe the change" \
+  -m "Co-authored-by: functioner <18595686+functioner@users.noreply.github.com>"
 ```
 
 ## Documentation
