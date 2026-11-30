@@ -144,7 +144,10 @@ Original API results are under `responses/collegiate/` and
 `responses/thesaurus/` within that checkout. Both use lettered JSON files keyed
 by word. `./memo candidates WORD` reads archived results without spending
 quota. `./memo build` with your usual options loads curated data into the study
-database. Credentials, request history, and study state stay on the study host.
+database. The submodule also keeps `keys.json`, a backup of your API keys in
+the format of `config/merriam-webster.example.json`. It is used when
+`config/merriam-webster.json` is absent. Request history and study state stay
+on the study host.
 
 ### Back up an enrichment batch
 

@@ -510,6 +510,16 @@ class MerriamWebsterStorage(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "MW_THESAURUS_KEY"):
                     mw.api_keys(("thesaurus",), path)
 
+    def test_private_asset_keys_back_up_the_local_config(self):
+        local, private = self.data / "local.json", self.data / "keys.json"
+        private.write_text(json.dumps({"dictionary_key": "private-d", "thesaurus_key": "private-t"}))
+        clean = {"MEMO_MW_KEYS": "", "MW_DICTIONARY_KEY": "", "MW_THESAURUS_KEY": ""}
+        with patch.dict("os.environ", clean), patch.object(mw, "DEFAULT_CONFIG", local), \
+                patch.object(mw, "PRIVATE_CONFIG", private):
+            self.assertEqual(mw.api_keys(("thesaurus",)), {"thesaurus": "private-t"})
+            local.write_text(json.dumps({"dictionary_key": "local-d"}))
+            self.assertEqual(mw.api_keys(("collegiate",)), {"collegiate": "local-d"})
+
     def test_migrate_legacy_cache_and_shard_and_rebuild_in_place(self):
         data = self.data
         data_path = mw.directory(data) / "a.enc"

@@ -29,7 +29,8 @@ Codex environment. In the study chat, give Codex your actual alias and checkout 
 Keep using that checkout from any laptop, phone, or Codex session. The default
 database is `state/memorizer.sqlite3` within the checkout. For a custom location use
 the same `MEMO_DB` and `MEMO_TZ` across sessions. `--db` and `--data` can also be
-placed before the subcommand. Keep provider credentials on the study host.
+placed before the subcommand. The private submodule carries a backup of the
+provider keys.
 Initialize the private Merriam-Webster submodule on the study host if you use
 curated entries. Keep `data/English/local/` on that host or transfer it privately.
 [Private asset setup](dataset.md#private-merriam-webster-storage)
@@ -72,7 +73,8 @@ that host and checkout. Follow this checklist when the database itself moves.
   the new host. Confirm you can resume before retiring the old copy.
 
 You can study and rebuild with the copied data without provider credentials.
-Configure credentials privately on the new host if you plan to fetch new data.
+To fetch new data there, initialize the private submodule: its `keys.json`
+supplies the provider keys.
 
 ## Review behavior
 

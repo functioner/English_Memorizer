@@ -53,8 +53,11 @@ asset commit first, then committing and pushing the new submodule pin here.
 Set `MW_DICTIONARY_KEY` or `MW_THESAURUS_KEY` for the reference you fetch,
 or enter your keys in an ignored copy of
 [the example config](config/merriam-webster.example.json).
-`MEMO_MW_KEYS` points to a config elsewhere. Curation, builds, and study
-use checked-out records without API credentials. Never commit or paste the keys.
+`MEMO_MW_KEYS` points to a config elsewhere. If that local config is missing,
+the tool uses the backup copy `keys.json` in the private submodule, so a new
+host gets the keys with `git submodule update --init`. Curation, builds, and
+study use checked-out records without API credentials. Never commit the keys to
+this public repository or paste them into chat.
 
 ### macOS
 

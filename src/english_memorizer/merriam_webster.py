@@ -7,6 +7,8 @@ from pathlib import Path
 from .dataset import DATA, ROOT, atomic_text, shard_paths, shards
 
 DEFAULT_CONFIG = ROOT / "config" / "merriam-webster.json"
+# Backup copy in the private asset repository, used when no local config exists.
+PRIVATE_CONFIG = DATA / "merriam-webster" / "keys.json"
 CREDENTIALS = {
     "collegiate": ("dictionary_key", "MW_DICTIONARY_KEY"),
     "thesaurus": ("thesaurus_key", "MW_THESAURUS_KEY"),
@@ -14,10 +16,18 @@ CREDENTIALS = {
 MIGRATE = "Run `./memo mw-migrate` to make the existing data readable."
 
 
+def config_path():
+    if os.environ.get("MEMO_MW_KEYS"):
+        return Path(os.environ["MEMO_MW_KEYS"]).expanduser()
+    if not DEFAULT_CONFIG.is_file() and PRIVATE_CONFIG.is_file():
+        return PRIVATE_CONFIG
+    return DEFAULT_CONFIG
+
+
 def api_keys(providers, path=None):
     """Read just the keys needed for this request or legacy migration."""
     explicit = path is not None
-    path = Path(path if explicit else os.environ.get("MEMO_MW_KEYS", DEFAULT_CONFIG)).expanduser()
+    path = Path(path).expanduser() if explicit else config_path()
     values = {provider: None if explicit else os.environ.get(CREDENTIALS[provider][1])
               for provider in providers}
     if not all(values.values()):
