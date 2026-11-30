@@ -42,6 +42,36 @@ For direct terminal access, the optional SSH command is:
 ssh -t my-vocab-server 'cd ~/English_Memorizer && MEMO_TZ=America/Los_Angeles ./memo study'
 ```
 
+## Study from your phone with Claude Code Remote Control
+
+Claude Code's Remote Control lets you drive a Claude Code session on the study
+host from the Claude mobile app or claude.ai. Commands keep running on the host, with its
+study database, quota ledger, and private submodule. A cloud session started
+from GitHub has none of these, so use it only for code or doc changes.
+
+Remote Control attaches to a running Claude Code process. Exiting Claude Code
+ends the remote session, and so does closing a plain SSH login. Run Claude Code
+inside `tmux` so it outlives the SSH connection:
+
+```sh
+ssh my-vocab-server
+tmux new -s memo            # later: tmux attach -t memo
+cd ~/English_Memorizer
+claude
+```
+
+In Claude Code, run `/remote-control` (or `/rc`) and open the link or QR code
+on your phone. Detach from tmux with `Ctrl-b` then `d`, then log out of SSH. From the phone, say
+**“Start my daily vocabulary review”** or ask for an enrichment batch as usual.
+
+- The host must stay on and online. After a reboot or a closed session, repeat
+  the steps above.
+- Permission prompts appear on the phone. For long enrichment batches,
+  configure allow rules first so a prompt doesn't stall the batch.
+- Remote Control requires a paid Claude plan and a recent Claude Code
+  (`claude update`). Install tmux with `sudo apt install tmux` or
+  `brew install tmux`.
+
 ## Move to a new study host
 
 If you're switching laptops and keeping the same SSH study host, keep using

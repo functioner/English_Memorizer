@@ -9,6 +9,8 @@ Codex handles setup, asks one word at a time, and records your replies. Say **�
 **“How did I do today?”** or **“Remember that I confuse this word with …”** as needed.
 For a remote study database, give Codex your SSH host alias and checkout path once
 in the study chat. [Codex study guide](docs/study.md)
+To study from your phone with Claude Code, use Remote Control inside `tmux` on the
+study host. [Phone setup](docs/study.md#study-from-your-phone-with-claude-code-remote-control)
 When moving the database to a different machine, follow the
 [study host migration checklist](docs/study.md#move-to-a-new-study-host).
 
