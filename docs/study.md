@@ -41,6 +41,37 @@ For direct terminal access, the optional SSH command is:
 ssh -t my-vocab-server 'cd ~/English_Memorizer && MEMO_TZ=America/Los_Angeles ./memo study'
 ```
 
+## Move to a new study host
+
+If you're switching laptops and keeping the same SSH study host, keep using
+that host and checkout. Follow this checklist when the database itself moves.
+
+- [ ] Pause study and let any enrichment or build commands finish on the old
+  host. Record the output of `./memo stats` with your usual timezone and paths.
+- [ ] Clone the repository on the new host and check out the same revision.
+  Bring over any uncommitted vocabulary edits you want to keep.
+- [ ] Privately copy these Git-ignored files from the old host while the tool
+  is idle. If you use `MEMO_DATA` or `--data`, copy the data directories from
+  your custom data root.
+  - `state/memorizer.sqlite3`, or the database you selected with `MEMO_DB` or
+    `--db`. It contains review history, due dates, the unanswered prompt, and
+    comment revisions. You can also transfer a snapshot made with SQLite's
+    backup API.
+  - `data/English/local/` for GRE glosses and examples, pronunciations, and the
+    provider cache and request history.
+  - `data/English/merriam-webster/`, if present, for curated dictionary entries.
+- [ ] Set the new host's database and data paths if customized, and keep your
+  usual `MEMO_TZ` (for example, `America/Los_Angeles`). Run `./memo stats` on the
+  new host and compare your studyable word count and progress with the old host.
+- [ ] If the tool asks for a rebuild, target the restored database. Use
+  `./memo build --source-fallback` if you study with the original GRE glosses,
+  or `./memo build` if you study curated entries only.
+- [ ] Tell Codex the new SSH alias and checkout path, or run `./memo study` on
+  the new host. Confirm you can resume before retiring the old copy.
+
+You can study and rebuild with the copied data without provider credentials.
+Configure credentials privately on the new host if you plan to fetch new data.
+
 ## Review behavior
 
 The study workflow follows the three-way recall and due-review model exposed by [MaiMemo’s memo-api skill](https://github.com/maimemo/memo-skills/tree/main/memo-api). For local scheduling it uses the [FSRS-6 memory model](https://github.com/open-spaced-repetition/awesome-fsrs/wiki/The-Algorithm#fsrs-6), which originated in MaiMemo’s DHP research. The published default weights update difficulty and stability. The application targets 90% recall for `yes` and uses shorter retry steps for `no` and `unsure`.
@@ -69,5 +100,3 @@ with its own history.
 ```
 
 Use the current version from `notes` when replacing a comment. For multiline edits, pipe the revised text into `note-set ... --stdin`. Each revision records its author, reason, timestamp and full text. The agent can inspect earlier versions before editing. Export writes the current comment into its JSON shard, where `git diff -- data/English/words` shows the change. When both the database and the dataset independently change the same comment, export and rebuild report a conflict. Inspect the two versions and put the reconciled text in SQLite and in the shard before retrying.
-
-Keep a copy of `state/memorizer.sqlite3` when moving servers if you want to retain the review schedule and the full comment history. SQLite’s backup API or a copy made while the tool is idle preserves the database. Also copy `data/English/merriam-webster/` and `data/English/local/`, which hold curated entries, the response cache, and pronunciations outside Git. A rebuild from the tracked JSON files alone restores the vocabulary list and exported comments, not the dictionary entries.
