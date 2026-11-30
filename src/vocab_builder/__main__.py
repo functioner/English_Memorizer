@@ -11,7 +11,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfoNotFoundError
 
 from . import headwords, merriam_webster, pronunciation, providers, store
-from .dataset import DATA, ROOT, key, load, seed, shards, write_lock
+from .dataset import DATA, ROOT, key, load, seed, setting, shards, write_lock
 from .schedule import RATINGS
 
 DEFAULT_DB = ROOT / "state" / "memorizer.sqlite3"
@@ -34,10 +34,10 @@ def seconds(value):
 
 
 def parser():
-    cli = argparse.ArgumentParser(prog="memo", description=__doc__)
-    cli.add_argument("--data", type=Path, default=Path(os.environ.get("MEMO_DATA", DATA)))
-    cli.add_argument("--db", type=Path, default=Path(os.environ.get("MEMO_DB", DEFAULT_DB)))
-    cli.add_argument("--tz", default=os.environ.get("MEMO_TZ", "UTC"),
+    cli = argparse.ArgumentParser(prog="vocab", description=__doc__)
+    cli.add_argument("--data", type=Path, default=Path(setting("DATA", DATA)))
+    cli.add_argument("--db", type=Path, default=Path(setting("DB", DEFAULT_DB)))
+    cli.add_argument("--tz", default=setting("TZ", "UTC"),
                      help="IANA timezone for daily counts (default UTC)")
     commands = cli.add_subparsers(required=True, dest="command")
 

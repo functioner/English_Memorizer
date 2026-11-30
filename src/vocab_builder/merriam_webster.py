@@ -4,7 +4,7 @@ import json
 import os
 from pathlib import Path
 
-from .dataset import DATA, atomic_text, load, merge_shards, shard_paths
+from .dataset import DATA, atomic_text, load, merge_shards, setting, shard_paths
 
 # The API keys are tracked in the private asset repository (the submodule).
 DEFAULT_CONFIG = DATA / "merriam-webster" / "keys.json"
@@ -12,12 +12,12 @@ CREDENTIALS = {
     "collegiate": ("dictionary_key", "MW_DICTIONARY_KEY"),
     "thesaurus": ("thesaurus_key", "MW_THESAURUS_KEY"),
 }
-MIGRATE = "Run `./memo mw-migrate` to make the existing data readable."
+MIGRATE = "Run `./vocab mw-migrate` to make the existing data readable."
 
 
 def config_path(data=None):
-    if os.environ.get("MEMO_MW_KEYS"):
-        return Path(os.environ["MEMO_MW_KEYS"]).expanduser()
+    if setting("MW_KEYS"):
+        return Path(setting("MW_KEYS")).expanduser()
     return DEFAULT_CONFIG if data is None else directory(data) / DEFAULT_CONFIG.name
 
 

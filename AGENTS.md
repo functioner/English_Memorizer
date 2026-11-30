@@ -134,7 +134,7 @@ words, follow [Use your own word list](docs/dataset.md#use-your-own-word-list). 
 a data root outside this repository, write `words/` and `local/evidence/` shards that
 keep the learner's row numbers as source references, and use a separate study database.
 Ask before guessing a gloss the list does not provide. Use the same `--data` and `--db`
-(or `MEMO_DATA` and `MEMO_DB`) in every later session for that list. Never commit a
+(or `VOCAB_DATA` and `VOCAB_DB`) in every later session for that list. Never commit a
 personal list to this repository.
 
 ## Curate the dataset

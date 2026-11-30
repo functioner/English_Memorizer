@@ -78,14 +78,14 @@ studying from your phone anytime.
 <details>
 <summary>幕后：AI 实际执行的命令</summary>
 
-AI 在后台调用 `./memo` 的 JSON 命令，令牌（token）不会展示给你。
+AI 在后台调用 `./vocab` 的 JSON 命令，令牌（token）不会展示给你。
 
 ```sh
-./memo --tz Asia/Shanghai next --new-limit 10   # 出题：只返回单词和令牌
-./memo answer TOKEN yes                          # 记录评分，返回释义、音标和复习时间
-./memo amend project no --reason "..."           # 更正之前的评分并重新排期
-./memo note-add carpentry --reason "..." --stdin # 记笔记
-./memo stats                                     # 今天的学习统计
+./vocab --tz Asia/Shanghai next --new-limit 10   # 出题：只返回单词和令牌
+./vocab answer TOKEN yes                          # 记录评分，返回释义、音标和复习时间
+./vocab amend project no --reason "..."           # 更正之前的评分并重新排期
+./vocab note-add carpentry --reason "..." --stdin # 记笔记
+./vocab stats                                     # 今天的学习统计
 ```
 
 </details>
@@ -236,16 +236,19 @@ and works without the private submodule. To include Merriam-Webster entries,
 [initialize the submodule](#private-merriam-webster-data) before running `build`.
 
 ```sh
-./memo seed
-./memo build --source-fallback
-./memo study
+./vocab seed
+./vocab build --source-fallback
+./vocab study
 ```
 
 `seed` downloads the pinned CSVs and Barron’s Anki package. For offline setup,
-use the [source layout](docs/dataset.md#rebuild-from-local-inputs) with `./memo seed --from-dir`.
+use the [source layout](docs/dataset.md#rebuild-from-local-inputs) with `./vocab seed --from-dir`.
 Words whose only sources are spelling lists become studyable after dictionary curation. Use
-`./memo build` to study only curated entries. Rebuilding the same database preserves
-reviews and comments. Set `MEMO_TZ=America/Los_Angeles` for Pacific daily counts.
+`./vocab build` to study only curated entries. Rebuilding the same database preserves
+reviews and comments. Set `VOCAB_TZ=America/Los_Angeles` for Pacific daily counts.
+
+The command was previously `./memo`, with `MEMO_*` environment variables. Both still work
+as aliases, so older setups keep running.
 
 ## Dataset and enrichment
 
@@ -268,7 +271,7 @@ Matching is in progress and proceeds in daily batches.
 
 Ask the agent to **“Review questionable headwords before enrichment”** to check spelling variants and cached dictionary misses. It compares the source glosses and records evidence-backed corrections, consolidations, or exclusions. [Headword workflow](docs/dataset.md#review-spellings-before-or-during-enrichment)
 
-`data/English/words/` contains 26 UTF-8 JSON files with normalized headwords as object keys. Each word occupies one line, so edits and Git diffs stay localized. `data/English/sources.json` records the source revision, counts and checksums. The [data guide](docs/dataset.md) covers source repairs, provider permissions, daily collection, and sense-by-sense curation. Run `./memo audit` to see which meanings, thesaurus links, or pronunciation records still need attention.
+`data/English/words/` contains 26 UTF-8 JSON files with normalized headwords as object keys. Each word occupies one line, so edits and Git diffs stay localized. `data/English/sources.json` records the source revision, counts and checksums. The [data guide](docs/dataset.md) covers source repairs, provider permissions, daily collection, and sense-by-sense curation. Run `./vocab audit` to see which meanings, thesaurus links, or pronunciation records still need attention.
 
 Dictionary data reaches study in four steps: **fetch → curate → rebuild → study**. Fetching saves raw Merriam-Webster responses. Curation matches their senses to the GRE meanings. Rebuilding the same database loads the curated entries and keeps your reviews, so you can study while enrichment continues. [From dictionary fetch to study](docs/dataset.md#from-dictionary-fetch-to-study)
 
@@ -289,8 +292,8 @@ git submodule update --init -- data/English/merriam-webster
 
 You can also use `git clone --recurse-submodules` to initialize it during the clone.
 
-Run `./memo build` after updating the submodule, or use your usual
-`./memo build --source-fallback` to include GRE source glosses. Back up new
+Run `./vocab build` after updating the submodule, or use your usual
+`./vocab build --source-fallback` to include GRE source glosses. Back up new
 batches by pushing the private asset commit first, then committing and pushing
 the new submodule pin here.
 [Backup commands](docs/dataset.md#back-up-an-enrichment-batch) · [Older-cache migration](docs/dataset.md#migrate-older-merriam-webster-data)
@@ -298,14 +301,14 @@ the new submodule pin here.
 The API keys are tracked in `keys.json` in the private submodule, and the tool
 reads them from there, so a new host gets them with `git submodule update --init`.
 To use different keys, set `MW_DICTIONARY_KEY` or `MW_THESAURUS_KEY` for the
-reference you fetch, or point `MEMO_MW_KEYS` at a file in the format of
+reference you fetch, or point `VOCAB_MW_KEYS` at a file in the format of
 [the example config](config/merriam-webster.example.json). Curation, builds, and
 study use checked-out records without API credentials. Never copy the keys into
 this public repository or paste them into chat.
 
 ### macOS
 
-The built-in `/usr/bin/python3` (3.9) and Homebrew's `python3` both work. To choose an interpreter, set `MEMO_PYTHON`, for example `MEMO_PYTHON=/usr/bin/python3 ./memo stats`. If downloads fail certificate checks under a python.org build, the tool falls back to the macOS system CA bundle. Running that build's `Install Certificates.command` also fixes it. Shard loading ignores Finder's `.DS_Store` and the AppleDouble `._*` files that macOS archives and external drives produce.
+The built-in `/usr/bin/python3` (3.9) and Homebrew's `python3` both work. To choose an interpreter, set `VOCAB_PYTHON`, for example `VOCAB_PYTHON=/usr/bin/python3 ./vocab stats`. If downloads fail certificate checks under a python.org build, the tool falls back to the macOS system CA bundle. Running that build's `Install Certificates.command` also fixes it. Shard loading ignores Finder's `.DS_Store` and the AppleDouble `._*` files that macOS archives and external drives produce.
 
 ## Study anywhere from your own server
 
@@ -346,9 +349,9 @@ checksum, so every word keeps a reference to its original row.
 
 ## Reviews and comments
 
-The memorizer uses `yes`, `no`, and `unsure` ratings. Due words come first, and the
+Study uses `yes`, `no`, and `unsure` ratings. Due words come first, and the
 daily limit defaults to 10 new words. Say “Actually I didn't know ‹word›” or run
-`./memo amend WORD RATING` to correct a rating after the reveal. A pending prompt survives disconnects. The
+`./vocab amend WORD RATING` to correct a rating after the reveal. A pending prompt survives disconnects. The
 study guide explains how the agent runs sessions and how to use the terminal interface.
 [Study workflow](docs/study.md)
 
@@ -385,4 +388,4 @@ Starting from a new word, the intervals look like this:
 
 The model uses FSRS’s published default weights and a fixed 90% recall target. It
 does not tune the weights to your own history.
-[Review behavior](docs/study.md#review-behavior) · [Scheduler](src/english_memorizer/schedule.py) · [Chart source](docs/images/forgetting-curve.py)
+[Review behavior](docs/study.md#review-behavior) · [Scheduler](src/vocab_builder/schedule.py) · [Chart source](docs/images/forgetting-curve.py)

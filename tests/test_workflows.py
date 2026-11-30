@@ -10,9 +10,9 @@ from unittest.mock import patch
 from urllib.error import HTTPError
 from zipfile import ZipFile
 
-from english_memorizer import anki, dataset, headwords, legacy_mw, merriam_webster as mw
-from english_memorizer import pronunciation, providers, store
-from english_memorizer.__main__ import checked_words, execute, parser
+from vocab_builder import anki, dataset, headwords, legacy_mw, merriam_webster as mw
+from vocab_builder import pronunciation, providers, store
+from vocab_builder.__main__ import checked_words, execute, parser
 
 # Fixtures created by the previous EMMW1 writer with the test keys below.
 LEGACY_SHARD = base64.b64decode(
@@ -91,7 +91,7 @@ class Workflows(unittest.TestCase):
         dataset.write_shard(default, {"dictionary_key": "default-test-key"})
         custom = mw.directory(self.data) / "keys.json"
         args = parser().parse_args(["--data", str(self.data), "fetch", "collegiate", "--limit", "1"])
-        overrides = {"MEMO_MW_KEYS": "", "MW_DICTIONARY_KEY": ""}
+        overrides = {"VOCAB_MW_KEYS": "", "MEMO_MW_KEYS": "", "MW_DICTIONARY_KEY": ""}
         with patch.dict("os.environ", overrides), patch.object(mw, "DEFAULT_CONFIG", default), patch.object(
             providers, "urlopen"
         ) as request:
@@ -178,12 +178,12 @@ class Workflows(unittest.TestCase):
         with closing(providers.connect_cache(self.data / "cache.sqlite3")) as db, patch.dict(
             "os.environ", {"MW_DICTIONARY_KEY": "dictionary-test-key", "MW_THESAURUS_KEY": ""}
         ):
-            with patch("english_memorizer.providers.urlopen", side_effect=error) as request:
+            with patch("vocab_builder.providers.urlopen", side_effect=error) as request:
                 with self.assertRaisesRegex(ValueError, "HTTP 429"):
                     providers.fetch(db, "collegiate", [self.word], 1, 1)
                 self.assertTrue(providers.fetch(db, "collegiate", [self.word], 1, 1)["quota_reached"])
                 self.assertEqual(request.call_count, 1)
-            with patch("english_memorizer.providers.urlopen") as request:
+            with patch("vocab_builder.providers.urlopen") as request:
                 request.return_value.__enter__.return_value.read.return_value = '["similar"]'
                 first = providers.fetch(db, "collegiate", [self.word], 1, 2)
                 second = providers.fetch(db, "collegiate", [self.word], 1, 2)
@@ -260,7 +260,7 @@ class Workflows(unittest.TestCase):
             amended = store.amend(db, word, "no", "Thought I knew it", now=now + 2 * day + 60)
             self.assertEqual((amended["previous_rating"], amended["rating"]), ("yes", "no"))
             # Same schedule as if "no" had been the answer at the time.
-            from english_memorizer.schedule import next_review
+            from vocab_builder.schedule import next_review
             expected = next_review(next_review(None, "unsure", now) | {"reviewed": now}, "no", now + 2 * day)
             progress = db.execute("SELECT * FROM progress WHERE word = ?", (word,)).fetchone()
             self.assertEqual(progress["due"], expected["due"])
@@ -489,8 +489,8 @@ class PronunciationImport(unittest.TestCase):
             Path(command[4]).write_bytes(b"RIFFtestWAVE")
 
         with tempfile.TemporaryDirectory() as directory, patch(
-                "english_memorizer.pronunciation.shutil.which", return_value="/fake/espeak-ng"), patch(
-                "english_memorizer.pronunciation.subprocess.run", side_effect=synthesize):
+                "vocab_builder.pronunciation.shutil.which", return_value="/fake/espeak-ng"), patch(
+                "vocab_builder.pronunciation.subprocess.run", side_effect=synthesize):
             data = Path(directory)
             result = pronunciation.audio(data, {"word": "allay", "pronunciations": []}, "en-us")
             self.assertEqual(result["kind"], "synthetic")
@@ -575,7 +575,7 @@ class MerriamWebsterStorage(unittest.TestCase):
     def test_fetch_credentials_are_independent(self):
         path = self.data / "keys.json"
         path.write_text(json.dumps({"dictionary_key": " d1 ", "thesaurus_key": "YOUR-THESAURUS-KEY"}))
-        clean = {"MEMO_MW_KEYS": str(path), "MW_DICTIONARY_KEY": "", "MW_THESAURUS_KEY": ""}
+        clean = {"VOCAB_MW_KEYS": str(path), "MEMO_MW_KEYS": "", "MW_DICTIONARY_KEY": "", "MW_THESAURUS_KEY": ""}
         with patch.dict("os.environ", clean):
             self.assertEqual(mw.api_keys(("collegiate",)), {"collegiate": "d1"})
             with self.assertRaisesRegex(ValueError, "MW_THESAURUS_KEY"):
@@ -585,11 +585,20 @@ class MerriamWebsterStorage(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "MW_THESAURUS_KEY"):
                     mw.api_keys(("thesaurus",), path)
 
+    def test_vocab_settings_fall_back_to_older_memo_names(self):
+        with patch.dict("os.environ", {"VOCAB_TZ": "", "MEMO_TZ": "Asia/Shanghai"}):
+            self.assertEqual(dataset.setting("TZ", "UTC"), "Asia/Shanghai")
+            self.assertEqual(parser().parse_args(["stats"]).tz, "Asia/Shanghai")
+        with patch.dict("os.environ", {"VOCAB_TZ": "Europe/Berlin", "MEMO_TZ": "Asia/Shanghai"}):
+            self.assertEqual(parser().parse_args(["stats"]).tz, "Europe/Berlin")
+        with patch.dict("os.environ", {"VOCAB_TZ": "", "MEMO_TZ": ""}):
+            self.assertEqual(parser().parse_args(["stats"]).tz, "UTC")
+
     def test_keys_come_from_the_private_asset_repository(self):
         self.assertEqual(mw.DEFAULT_CONFIG, mw.directory(dataset.DATA) / "keys.json")
         private = self.data / "keys.json"
         private.write_text(json.dumps({"dictionary_key": "private-d", "thesaurus_key": "private-t"}))
-        clean = {"MEMO_MW_KEYS": "", "MW_DICTIONARY_KEY": "", "MW_THESAURUS_KEY": ""}
+        clean = {"VOCAB_MW_KEYS": "", "MEMO_MW_KEYS": "", "MW_DICTIONARY_KEY": "", "MW_THESAURUS_KEY": ""}
         with patch.dict("os.environ", clean), patch.object(mw, "DEFAULT_CONFIG", private):
             self.assertEqual(mw.api_keys(("thesaurus",)), {"thesaurus": "private-t"})
             with patch.dict("os.environ", {"MW_DICTIONARY_KEY": "env-d"}):

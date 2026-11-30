@@ -61,6 +61,15 @@ REPAIRS = {
 }
 
 
+def setting(name, default=None):
+    """Read VOCAB_<name>, falling back to the older MEMO_<name>."""
+    for prefix in ("VOCAB_", "MEMO_"):
+        value = os.environ.get(prefix + name)
+        if value:
+            return value
+    return default
+
+
 def key(text):
     return unicodedata.normalize("NFC", " ".join(text.split())).casefold()
 

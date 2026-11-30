@@ -1,5 +1,4 @@
 #!/bin/sh
+# Older name for ./vocab, kept so existing setups keep working.
 set -eu
-project_dir=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
-export PYTHONPATH="$project_dir/src${PYTHONPATH:+:$PYTHONPATH}"
-exec "${MEMO_PYTHON:-python3}" -m english_memorizer "$@"
+exec "$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)/vocab" "$@"

@@ -55,7 +55,7 @@ and SHA-256 digests. The [GRE-CN license](../data/English/GRE-CN-LICENSE.txt) is
   rejoins split glosses, restores escaped accents and spaces, and expands
   parenthesized forms. Source references point to the leading row for each gloss.
 
-`./memo seed` validates the manifest and rebuilds the input evidence in
+`./vocab seed` validates the manifest and rebuilds the input evidence in
 `data/English/local/evidence/`. The tracked shards contain headwords and source
 references. The original glosses and examples stay local. The Anki package is
 read during `seed` and is not saved. Merriam-Webster records live in the private
@@ -64,12 +64,12 @@ submodule at `data/English/merriam-webster/`. IPA and audio links are stored in
 
 ### Rebuild from local inputs
 
-Use `./memo seed --from-dir PATH` with the four GRE-CN CSVs and
+Use `./vocab seed --from-dir PATH` with the four GRE-CN CSVs and
 `Barron_csv_fileFull.csv` at the directory root under their exact basenames.
 Put the Xatta-Trone CSVs in `PATH/word-list/` as named in the manifest and save
 the official downloaded deck as `PATH/barrons.apkg`.
-Users upgrading an existing study database can run `./memo seed` followed by
-`./memo build --source-fallback` if they use source glosses. Rebuilding in the
+Users upgrading an existing study database can run `./vocab seed` followed by
+`./vocab build --source-fallback` if they use source glosses. Rebuilding in the
 same SQLite database preserves review dates, comments, and pending prompts.
 
 ## Review spellings before or during enrichment
@@ -87,9 +87,9 @@ The per-word scan includes nearby GRE spellings and their glosses. The optional 
 check adds existing Merriam-Webster misses and suggestions without issuing requests.
 
 ```sh
-./memo headwords scan
-./memo headwords scan 'gloss-over'
-./memo headwords scan --cached
+./vocab headwords scan
+./vocab headwords scan 'gloss-over'
+./vocab headwords scan --cached
 ```
 
 Use the GRE meanings and parts of speech to verify each proposed change. A
@@ -104,14 +104,14 @@ dictionary miss or similar spelling is a lead. For example, the GRE rows for
 | `keep` | Record the reason for keeping a flagged spelling or distinct word |
 | `reset` | Remove the decision and make the original eligible for review again |
 
-For example, `./memo headwords set 'gloss-over' correction --to 'gloss over' --reason 'The two source rows describe the phrasal verb'` records the rationale. A target may be a verified correction absent from the original lists. A canonical target must be active and cannot have an onward alias.
+For example, `./vocab headwords set 'gloss-over' correction --to 'gloss over' --reason 'The two source rows describe the phrasal verb'` records the rationale. A target may be a verified correction absent from the original lists. A canonical target must be active and cannot have an onward alias.
 
 New provider batches target the canonical keys. `candidates` shows all merged
 source rows, previous decisions, and available cached variant senses. Existing
 reviewed entries carry forward for rows the canonical decision has yet to cover.
 To collect a valid alternate spelling separately, use `fetch PROVIDER --form WORD`.
 Pronunciations from an alternate spelling are labeled on the same card.
-Rebuild the same study database after changes. Use `./memo build --source-fallback`
+Rebuild the same study database after changes. Use `./vocab build --source-fallback`
 if you study the original GRE glosses. Lookups by either spelling open the same card.
 Merged forms share reviews and comments, and the most recent review controls their
 next due date. Comments for corrected headwords outside the original lists export to
@@ -129,10 +129,10 @@ comments, and an unanswered prompt.
 
 | Step | Command | What changes |
 | --- | --- | --- |
-| 1. Fetch | `./memo fetch collegiate` and `./memo fetch thesaurus` | Raw responses are saved to the private submodule. Study is unchanged. |
-| 2. Curate | `./memo candidates --pending 20`, then `./memo curate decisions.json` | Senses that match the GRE meanings are written to the curated shards. |
-| 3. Rebuild | `./memo build --source-fallback` (or `./memo build` for curated entries only) | The study database loads the curated shards and keeps progress. |
-| 4. Study | “Start my daily vocabulary review” or `./memo study` | Curated words show dictionary senses. Words without curation keep their GRE glosses. |
+| 1. Fetch | `./vocab fetch collegiate` and `./vocab fetch thesaurus` | Raw responses are saved to the private submodule. Study is unchanged. |
+| 2. Curate | `./vocab candidates --pending 20`, then `./vocab curate decisions.json` | Senses that match the GRE meanings are written to the curated shards. |
+| 3. Rebuild | `./vocab build --source-fallback` (or `./vocab build` for curated entries only) | The study database loads the curated shards and keeps progress. |
+| 4. Study | “Start my daily vocabulary review” or `./vocab study` | Curated words show dictionary senses. Words without curation keep their GRE glosses. |
 
 Where each kind of data lives:
 
@@ -160,11 +160,11 @@ the updated submodule pin. [Back up an enrichment batch](#back-up-an-enrichment-
 A typical day:
 
 ```sh
-./memo fetch collegiate --limit 1000 --delay 2
-./memo fetch thesaurus --limit 1000 --delay 2
-./memo candidates --pending 20      # review, then write decisions.json
-./memo curate decisions.json
-./memo build --source-fallback
+./vocab fetch collegiate --limit 1000 --delay 2
+./vocab fetch thesaurus --limit 1000 --delay 2
+./vocab candidates --pending 20      # review, then write decisions.json
+./vocab curate decisions.json
+./vocab build --source-fallback
 ```
 
 ## Daily dictionary batches
@@ -178,16 +178,16 @@ environment variable for each reference you plan to fetch. `MW_DICTIONARY_KEY`
 and `MW_THESAURUS_KEY` take precedence over the file. Run batches manually.
 
 ```sh
-./memo fetch collegiate --limit 200
-./memo fetch thesaurus --limit 200
-./memo candidates --pending 20
+./vocab fetch collegiate --limit 200
+./vocab fetch thesaurus --limit 200
+./vocab candidates --pending 20
 ```
 
 At 1,000 lookups per reference per day, a first pass over the 12,070 study
 headwords takes about 13 days, with both references fetched in parallel. Retries
 with `--query` count against the same quota.
 
-Each completed request is staged in `local/responses.sqlite3` until it is saved to the private checkout. A batch also saves completed requests if a later request fails. Run `./memo mw-backup` to recover staged results after an interrupted batch, or resume fetching to save them automatically. Future batches skip archived lookups, including spelling suggestions and misses. The rolling 24-hour cap defaults to 1,000 attempts per work, counts failed attempts, and stays in the local SQLite database. Set `--daily-limit` to match your agreement and other usage. Requests are spaced one second apart by default. Use `--delay SECONDS` to slow a batch further. Use `--word WORD --refresh` or `--word WORD --query PROVIDER_SPELLING` to retry a lookup. Check the provider spelling and its senses before accepting an alternate lookup.
+Each completed request is staged in `local/responses.sqlite3` until it is saved to the private checkout. A batch also saves completed requests if a later request fails. Run `./vocab mw-backup` to recover staged results after an interrupted batch, or resume fetching to save them automatically. Future batches skip archived lookups, including spelling suggestions and misses. The rolling 24-hour cap defaults to 1,000 attempts per work, counts failed attempts, and stays in the local SQLite database. Set `--daily-limit` to match your agreement and other usage. Requests are spaced one second apart by default. Use `--delay SECONDS` to slow a batch further. Use `--word WORD --refresh` or `--word WORD --query PROVIDER_SPELLING` to retry a lookup. Check the provider spelling and its senses before accepting an alternate lookup.
 
 ### Private Merriam-Webster storage
 
@@ -203,8 +203,8 @@ The main repository tracks the submodule URL and a pinned commit. Curated
 headwords beginning with `a` are in `data/English/merriam-webster/a.json`.
 Original API results are under `responses/collegiate/` and
 `responses/thesaurus/` within that checkout. Both use lettered JSON files keyed
-by word. `./memo candidates WORD` reads archived results without spending
-quota. `./memo build` with your usual options loads curated data into the study
+by word. `./vocab candidates WORD` reads archived results without spending
+quota. `./vocab build` with your usual options loads curated data into the study
 database. The submodule also tracks `keys.json` with your API keys in the
 format of `config/merriam-webster.example.json`, and the tool reads the keys
 from it. Request history and study state stay
@@ -228,7 +228,7 @@ changed. `mw-backup` writes the JSON files on disk. The private push is what
 backs them up on GitHub.
 
 ```sh
-./memo mw-backup
+./vocab mw-backup
 git -C "$asset" status --short
 ```
 
@@ -267,23 +267,23 @@ If a JSON shard already exists there, merge its word entries with the older
 copy and review any conflicts before saving. Keep the old folder until you
 verify the migrated assets and push them to the private repository.
 
-Run `./memo mw-backup` to move readable Merriam-Webster responses from the old
+Run `./vocab mw-backup` to move readable Merriam-Webster responses from the old
 SQLite cache into the submodule. If you have encrypted records or old JSON
-shards in `local/curated/`, run `./memo mw-migrate` instead. For encrypted data,
+shards in `local/curated/`, run `./vocab mw-migrate` instead. For encrypted data,
 use both original keys or supply `--from-keys PATH` with the original keys in
 the example config format. The command saves the readable assets and archives
 the old shard files in `data/English/local/merriam-webster-legacy/`. Both
 commands keep the local request log and any Oxford responses.
 
-Rebuild the same study database afterward with `./memo build` or
-`./memo build --source-fallback`, whichever you normally use. Rebuilding
+Rebuild the same study database afterward with `./vocab build` or
+`./vocab build --source-fallback`, whichever you normally use. Rebuilding
 preserves progress and comment history. If `build` reports that the study
 database contains legacy entries, put the original encrypted `.enc` shards back
-in `data/English/merriam-webster/`, run `./memo mw-migrate`, and rebuild.
+in `data/English/merriam-webster/`, run `./vocab mw-migrate`, and rebuild.
 
 ## Curate meanings and relationships
 
-Inspect a word with `./memo candidates WORD`. The result shows the original GRE rows, Merriam-Webster dictionary and thesaurus sense IDs, examples, notes, labels, and any previous decision. Match each source gloss against the definitions and part of speech. A source row may need several dictionary senses, and several rows may share a sense. Include a sense only when it covers content in the supplied lists. Keep unrelated senses out of the decision. Match thesaurus senses to the accepted dictionary senses by meaning and part of speech.
+Inspect a word with `./vocab candidates WORD`. The result shows the original GRE rows, Merriam-Webster dictionary and thesaurus sense IDs, examples, notes, labels, and any previous decision. Match each source gloss against the definitions and part of speech. A source row may need several dictionary senses, and several rows may share a sense. Include a sense only when it covers content in the supplied lists. Keep unrelated senses out of the decision. Match thesaurus senses to the accepted dictionary senses by meaning and part of speech.
 
 Xatta-Trone CSVs supply spellings alone. When a word also has a gloss source,
 curate against those glosses. For a Xatta-Trone-only word, use one spelling-only
@@ -303,9 +303,9 @@ Save decisions as a JSON object keyed by word. Replace the example IDs below wit
 }
 ```
 
-Apply with `./memo curate decisions.json`. Each word in the file replaces the previous decision for that word. Include prior matches that still apply. For a missing meaning, leave the row pending or add the row reference to `unmatched` with a reason. If a row has several meanings and only some match, use both `rows` and `unmatched` for that reference. Use an empty thesaurus mapping after reviewing a fetched result with zero relevant matches. Omit the mapping when review is pending.
+Apply with `./vocab curate decisions.json`. Each word in the file replaces the previous decision for that word. Include prior matches that still apply. For a missing meaning, leave the row pending or add the row reference to `unmatched` with a reason. If a row has several meanings and only some match, use both `rows` and `unmatched` for that reference. Use an empty thesaurus mapping after reviewing a fetched result with zero relevant matches. Omit the mapping when review is pending.
 
-The dataset retains one object per selected meaning with its original source references. It also retains scoped synonyms, antonyms, related words, near antonyms, and phrases. `./memo links WORD` walks both outgoing and incoming links after a build. Related terms outside the GRE union remain edges without study cards.
+The dataset retains one object per selected meaning with its original source references. It also retains scoped synonyms, antonyms, related words, near antonyms, and phrases. `./vocab links WORD` walks both outgoing and incoming links after a build. Related terms outside the GRE union remain edges without study cards.
 
 ## Use your own word list
 
@@ -317,7 +317,7 @@ outside this repository, and give it its own study database.
 Ask the agent: **“Set up my IELTS list for study”** (or **“帮我把这个词表换成学习词库”**)
 and give it the file. It writes these files, then builds and starts study. To do it by
 hand, create two folders of letter-keyed JSON files under a data root such as
-`~/memorizer-data/ielts`.
+`~/vocab-data/ielts`.
 
 `words/m.json` lists each headword and its source rows. The source name is yours to
 choose, and the row numbers point to lines in your original list:
@@ -338,13 +338,13 @@ choose, and the row numbers point to lines in your original list:
 
 Every headword needs an entry in `local/evidence/` with at least one gloss. The build
 names any headword that is missing one. Then build and study with the same
-`--data` and `--db` every time, or set `MEMO_DATA` and `MEMO_DB`:
+`--data` and `--db` every time, or set `VOCAB_DATA` and `VOCAB_DB`:
 
 ```sh
-export MEMO_DATA=~/memorizer-data/ielts MEMO_DB=~/memorizer-data/ielts/study.sqlite3
-./memo pronunciations           # optional: IPA and recording links
-./memo build --source-fallback
-./memo study
+export VOCAB_DATA=~/vocab-data/ielts VOCAB_DB=~/vocab-data/ielts/study.sqlite3
+./vocab pronunciations           # optional: IPA and recording links
+./vocab build --source-fallback
+./vocab study
 ```
 
 Rebuild after editing the list. Reviews and comments carry over for words that stay.
@@ -361,11 +361,11 @@ The GRE dataset only accepts sources that are pinned and verifiable. `seed` rebu
 every headword from the sources in [the manifest](../data/English/sources.json) and
 rejects a headword that no source supports. To add a published list:
 
-1. Add an importer in `src/english_memorizer/dataset.py` next to the existing ones. It
+1. Add an importer in `src/vocab_builder/dataset.py` next to the existing ones. It
    should keep the source's own row numbers as references and keep glosses and
    examples in the local evidence.
 2. Record the source URL, pinned revision, path, and SHA-256 digest in the manifest.
-3. Run `./memo seed`, then `./memo headwords scan` to review new spellings, and rebuild
+3. Run `./vocab seed`, then `./vocab headwords scan` to review new spellings, and rebuild
    the study database. Existing reviews and comments are kept.
 4. Add the source to the table in [Headwords and source evidence](#headwords-and-source-evidence)
    and its credit and license where required.
@@ -384,9 +384,9 @@ The import retains links to Wiktionary entries, Commons file pages, and the pinn
 · [IPA wordlist credits and licenses](https://github.com/open-dict-data/ipa-dict#credits)
 
 ```sh
-./memo pronunciations
-./memo build --source-fallback
-./memo audit --sample 3
+./vocab pronunciations
+./vocab build --source-fallback
+./vocab audit --sample 3
 ```
 
 The default command downloads a pinned pronunciation index derived from Kaikki
@@ -400,7 +400,7 @@ shards under the Git-ignored `data/English/local/pronunciations/` directory.
 Audio plays from Commons links. The repository does not store the download
 files or the recordings.
 
-Use `./memo pronunciations --full-wiktionary` to stream the larger Kaikki dump
+Use `./vocab pronunciations --full-wiktionary` to stream the larger Kaikki dump
 for additional pronunciations and recordings. The compressed download is roughly
 3 GB. Use `--wiktionary-file PATH` for a local JSONL or JSONL.gz copy. The
 `--ipa-dict-only` option uses the two IPA wordlists and keeps previously imported
@@ -408,9 +408,9 @@ Wiktionary records. Use `--ipa-dict-dir PATH` to read local `en_UK.txt` and
 `en_US.txt` inputs. [Kaikki downloads](https://kaikki.org/dictionary/rawdata.html)
 
 Existing licensed Oxford responses are still usable via
-`./memo pronunciations --from-oxford-cache`. That command preserves the open data.
+`./vocab pronunciations --from-oxford-cache`. That command preserves the open data.
 
-To request a recording, use `./memo audio WORD --dialect en-gb` or
+To request a recording, use `./vocab audio WORD --dialect en-gb` or
 `--dialect en-us` after rebuilding. The command returns human recording links
 when available. With the optional `espeak-ng` executable installed, it can
 generate a labeled synthetic WAV for a missing recording. WAV files are created
@@ -419,4 +419,4 @@ directory. The synthesizer speaks the word as written and can choose a different
 reading for homographs. [eSpeak NG voices](https://github.com/espeak-ng/espeak-ng/blob/master/docs/languages.md)
 Install it with `brew install espeak-ng` on macOS or `sudo apt install espeak-ng` on Ubuntu.
 
-`./memo audit` also counts words with incomplete or unmatched meaning coverage and pending thesaurus review. Use it after every curation batch. A successful fetch alone establishes availability for review. Full GRE coverage requires checking the meaning of every source row.
+`./vocab audit` also counts words with incomplete or unmatched meaning coverage and pending thesaurus review. Use it after every curation batch. A successful fetch alone establishes availability for review. Full GRE coverage requires checking the meaning of every source row.

@@ -4,7 +4,7 @@ Run from the repository root: python3 docs/images/forgetting-curve.py
 """
 import sys
 sys.path.insert(0, "src")
-from english_memorizer.schedule import next_review, WEIGHTS, DAY
+from vocab_builder.schedule import next_review, WEIGHTS, DAY
 
 W, H = 720, 500
 L, R_, T, B = 64, 24, 140, 60
