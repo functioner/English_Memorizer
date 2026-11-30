@@ -36,7 +36,7 @@ diagram: Mermaid in Markdown, or an SVG in `docs/images/` generated from the cod
 with its generator script kept alongside. Keep diagram labels bilingual where space
 allows.
 
-## Run daily study in Codex
+## Run daily study in chat
 
 When the learner says “Start my daily vocabulary review,” “Review my words,” or asks
 to resume, run the session in chat. Execute the commands yourself. Read
@@ -99,7 +99,7 @@ distinctions and examples. Export comments only when requested.
 
 ## Curate the dataset
 
-When the learner asks Codex to review headwords, run `headwords scan` or
+When the learner asks the agent to review headwords, run `headwords scan` or
 `headwords scan WORD` yourself. After enrichment batches, inspect cached misses with
 `headwords scan --cached`. Treat spelling
 similarity and provider suggestions as leads. Compare the original glosses, part of

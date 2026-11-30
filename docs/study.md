@@ -1,4 +1,4 @@
-# Daily vocabulary review in Codex
+# Daily vocabulary review with Codex or Claude Code
 
 > **中文说明**：用 Codex 或 Claude Code 打开本仓库，说 “Start my daily vocabulary
 > review.” 即可开始。AI 每次只问一个词，你回答 yes（记得）、no（忘了）或 unsure
@@ -6,20 +6,21 @@
 > 答案，“Actually I didn't know ‹word›” 更正评分。学习记录只保存在学习主机的 SQLite
 > 数据库里，也可以通过 Claude Code Remote Control 在手机上学。下文是英文详细说明。
 
-Open this repository in Codex. In a chat for the project, say:
+Open this repository in Codex or Claude Code. Both agents follow
+[the repository instructions](../AGENTS.md), so they run study the same way. In a
+chat for the project, say:
 
 > Start my daily vocabulary review. Ask one word at a time, wait for my
 > self-rating, and keep my progress between sessions.
 
-Codex reads [the repository instructions](../AGENTS.md), runs the memorizer, and
-shows one word without an answer. Reply **yes**, **no**, or **unsure**. After each
-rating, Codex reveals the study entry and asks the next word. Say **“Pause”** to
-stop, **“Show me”** to reveal without scoring, or **“Review only due words today”**
-to skip new words. Say **“Actually I didn't know ‹word›”** (or that you did) to
+The agent runs the memorizer and shows one word without an answer. Reply **yes**,
+**no**, or **unsure**. After each rating, the agent reveals the study entry and asks
+the next word. Say **“Pause”** to stop, **“Show me”** to reveal without scoring, or
+**“Review only due words today”** to skip new words. Say **“Actually I didn't know ‹word›”** (or that you did) to
 correct an earlier rating. You can ask to add or consolidate comments in the same chat.
 The database retains your reviews and any unanswered prompt.
 
-If no study database is ready, Codex builds it from the curated dataset or the
+If no study database is ready, the agent builds it from the curated dataset or the
 original GRE glosses. The GRE fallback uses the pinned source files and works without
 dictionary API credentials. Cards from spelling-only lists need a curated meaning
 before they enter the review queue. Enrichment is a separate action.
@@ -27,13 +28,13 @@ before they enter the review queue. Enrichment is a separate action.
 ## Use the same database from a remote host
 
 Use a persistent checkout on your Ubuntu server and authorized SSH access from your
-Codex environment. In the study chat, give Codex your actual alias and checkout path:
+agent's environment. In the study chat, give the agent your actual alias and checkout path:
 
 > Use my vocabulary database over SSH on `my-vocab-server` at
 > `/home/me/English_Memorizer`. Use America/Los_Angeles for daily counts.
 > Start my daily vocabulary review.
 
-Keep using that checkout from any laptop, phone, or Codex session. The default
+Keep using that checkout from any laptop, phone, or agent session. The default
 database is `state/memorizer.sqlite3` within the checkout. For a custom location use
 the same `MEMO_DB` and `MEMO_TZ` across sessions. `--db` and `--data` can also be
 placed before the subcommand. The private submodule carries a backup of the
@@ -42,7 +43,7 @@ Initialize the private Merriam-Webster submodule on the study host if you use
 curated entries. Keep `data/English/local/` on that host or transfer it privately.
 [Private asset setup](dataset.md#private-merriam-webster-storage)
 
-Codex uses the JSON commands `next`, `answer`, and `stats` for the chat interaction.
+The agent uses the JSON commands `next`, `answer`, and `stats` for the chat interaction.
 For direct terminal access, the optional SSH command is:
 
 ```sh
@@ -106,7 +107,7 @@ that host and checkout. Follow this checklist when the database itself moves.
 - [ ] If the tool asks for a rebuild, target the restored database. Use
   `./memo build --source-fallback` if you study with the original GRE glosses,
   or `./memo build` if you study curated entries only.
-- [ ] Tell Codex the new SSH alias and checkout path, or run `./memo study` on
+- [ ] Tell the agent the new SSH alias and checkout path, or run `./memo study` on
   the new host. Confirm you can resume before retiring the old copy.
 
 You can study and rebuild with the copied data without provider credentials.

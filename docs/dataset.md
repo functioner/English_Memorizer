@@ -72,7 +72,7 @@ keyed by original spelling. Initial decisions consolidate five duplicate cards
 into `ad-lib`, `cliché`, `gloss over`, `hard-bitten`, and `pretense`. That leaves
 12,070 study headwords and preserves every source record.
 
-Ask Codex **“Review questionable headwords before enrichment”** or **“Check the
+Ask the agent (Codex or Claude Code) **“Review questionable headwords before enrichment”** or **“Check the
 dictionary misses from this batch.”** It can also investigate a particular word.
 The offline scan flags similar punctuation, accents, and common spelling patterns.
 The per-word scan includes nearby GRE spellings and their glosses. The optional cache
@@ -153,7 +153,7 @@ flowchart LR
 
 - **Fetch** works through headwords alphabetically and skips archived lookups.
   It spends quota but never changes study. [Daily dictionary batches](#daily-dictionary-batches)
-- **Curate** uses archived responses and spends no quota. Ask Codex or Claude to
+- **Curate** uses archived responses and spends no quota. Ask the agent to
   “curate the next batch.” Curation is the slow step, so take it a batch at a time.
   [Curate meanings and relationships](#curate-meanings-and-relationships)
 - **Rebuild** after each curation batch or headword decision. `next` refuses to run

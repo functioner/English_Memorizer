@@ -50,13 +50,14 @@ review.”**（用中文说“开始今天的单词复习”也可以）。只�
 
 想了解实现细节，请阅读下面的英文文档。
 
-## Start studying in Codex
+## Start studying with Codex or Claude Code
 
-Open this checkout as a Codex project and say **“Start my daily vocabulary review.”**
-Codex handles setup, asks one word at a time, and records your replies. Say **“Pause,”**
+Open this checkout in Codex or Claude Code and say **“Start my daily vocabulary review.”**
+Both agents follow the same [repository instructions](AGENTS.md), so they study the same way.
+The agent handles setup, asks one word at a time, and records your replies. Say **“Pause,”**
 **“How did I do today?”** or **“Remember that I confuse this word with …”** as needed.
-For a remote study database, give Codex your SSH host alias and checkout path once
-in the study chat. [Codex study guide](docs/study.md)
+For a remote study database, give the agent your SSH host alias and checkout path once
+in the study chat. [Study guide](docs/study.md)
 To study from your phone with Claude Code, use Remote Control inside `tmux` on the
 study host. [Phone setup](docs/study.md#study-from-your-phone-with-claude-code-remote-control)
 When moving the database to a different machine, follow the
@@ -80,7 +81,7 @@ reviews and comments. Set `MEMO_TZ=America/Los_Angeles` for Pacific daily counts
 
 ## Dataset and enrichment
 
-Ask Codex to **“Review questionable headwords before enrichment”** to check spelling variants and cached dictionary misses. Codex compares the source glosses and records evidence-backed corrections, consolidations, or exclusions. [Headword workflow](docs/dataset.md#review-spellings-before-or-during-enrichment)
+Ask the agent to **“Review questionable headwords before enrichment”** to check spelling variants and cached dictionary misses. It compares the source glosses and records evidence-backed corrections, consolidations, or exclusions. [Headword workflow](docs/dataset.md#review-spellings-before-or-during-enrichment)
 
 `data/English/words/` contains 26 UTF-8 JSON files with normalized headwords as object keys. Each word occupies one line, so edits and Git diffs stay localized. `data/English/sources.json` records the source revision, counts and checksums. The [data guide](docs/dataset.md) covers source repairs, provider permissions, daily collection, and sense-by-sense curation. Run `./memo audit` to see which meanings, thesaurus links, or pronunciation records still need attention.
 
@@ -126,10 +127,10 @@ The built-in `/usr/bin/python3` (3.9) and Homebrew's `python3` both work. To cho
 The memorizer uses `yes`, `no`, and `unsure` ratings. Due words come first, and the
 daily limit defaults to 10 new words. Say “Actually I didn't know ‹word›” or run
 `./memo amend WORD RATING` to correct a rating after the reveal. A pending prompt survives disconnects. The
-study guide explains how Codex runs sessions and how to use the terminal interface.
+study guide explains how the agent runs sessions and how to use the terminal interface.
 [Study workflow](docs/study.md)
 
-You can ask Codex to add a comment, consolidate past comments, or export the latest
+You can ask the agent to add a comment, consolidate past comments, or export the latest
 comments back to the JSON dataset. Review state and comment revision history live in
 the local SQLite database.
 Comments are personal memory aids that appear at later reveals. A wrong or incomplete
