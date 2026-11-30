@@ -36,6 +36,8 @@ Ask Codex to **“Review questionable headwords before enrichment”** to check 
 
 `data/English/words/` contains 26 UTF-8 JSON files with normalized headwords as object keys. Each word occupies one line, so edits and Git diffs stay localized. `data/English/sources.json` records the source revision, counts and checksums. The [data guide](docs/dataset.md) covers source repairs, provider permissions, daily collection, and sense-by-sense curation. Run `./memo audit` to see which meanings, thesaurus links, or pronunciation records still need attention.
 
+Dictionary data reaches study in four steps: **fetch → curate → rebuild → study**. Fetching saves raw Merriam-Webster responses. Curation matches their senses to the GRE meanings. Rebuilding the same database loads the curated entries and keeps your reviews, so you can study while enrichment continues. [From dictionary fetch to study](docs/dataset.md#from-dictionary-fetch-to-study)
+
 The SQLite database, GRE glosses, and pronunciation records stay local. The pronunciation importer uses Wiktionary, Wikimedia Commons audio links, and `ipa-dict`. Merriam-Webster supplies curated meanings and thesaurus entries. [Pronunciation setup](docs/dataset.md#british-and-american-pronunciation)
 
 ### Private Merriam-Webster data

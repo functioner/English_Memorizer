@@ -106,6 +106,48 @@ and retain their prior history on disk. Resetting a merge restores the original 
 for future study, with the previously consolidated review history still on the
 canonical card.
 
+## From dictionary fetch to study
+
+Enrichment reaches the study queue in four steps. You can start studying before
+enrichment finishes. Rebuilding the same database keeps reviews, due dates,
+comments, and an unanswered prompt.
+
+| Step | Command | What changes |
+| --- | --- | --- |
+| 1. Fetch | `./memo fetch collegiate` and `./memo fetch thesaurus` | Raw responses are saved to the private submodule. Study is unchanged. |
+| 2. Curate | `./memo candidates --pending 20`, then `./memo curate decisions.json` | Senses that match the GRE meanings are written to the curated shards. |
+| 3. Rebuild | `./memo build --source-fallback` (or `./memo build` for curated entries only) | The study database loads the curated shards and keeps progress. |
+| 4. Study | “Start my daily vocabulary review” or `./memo study` | Curated words show dictionary senses. Words without curation keep their GRE glosses. |
+
+- **Fetch** works through headwords alphabetically and skips archived lookups.
+  It spends quota but never changes study. [Daily dictionary batches](#daily-dictionary-batches)
+- **Curate** uses archived responses and spends no quota. Ask Codex or Claude to
+  “curate the next batch.” Curation is the slow step, so take it a batch at a time.
+  [Curate meanings and relationships](#curate-meanings-and-relationships)
+- **Rebuild** after each curation batch or headword decision. `next` refuses to run
+  when headword decisions have changed and the database needs a rebuild. A rebuild
+  waits while a fetch holds the data lock.
+- **Study** after a rebuild:
+  - Words you have studied keep their schedule and show the curated senses at
+    their next reveal.
+  - Words that come only from spelling lists join the random new-word pool once
+    curated.
+  - A spelling later merged into another headword shares that card. An excluded
+    word leaves the queue and keeps its history.
+
+Back up each fetch or curation batch by pushing the private asset commit, then
+the updated submodule pin. [Back up an enrichment batch](#back-up-an-enrichment-batch)
+
+A typical day:
+
+```sh
+./memo fetch collegiate --limit 1000 --delay 2
+./memo fetch thesaurus --limit 1000 --delay 2
+./memo candidates --pending 20      # review, then write decisions.json
+./memo curate decisions.json
+./memo build --source-fallback
+```
+
 ## Daily dictionary batches
 
 Merriam-Webster requires written approval for automated queries. Confirm the applicable storage and use rights for the collection workflow with the provider. Its published non-commercial quota is 1,000 queries per reference work per day, with up to two reference works. This tool uses the Collegiate Dictionary and Collegiate Thesaurus. [Merriam-Webster API terms](https://dictionaryapi.com/info/terms-of-service)
