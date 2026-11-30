@@ -89,8 +89,8 @@ AI 在后台调用 `./memo` 的 JSON 命令，令牌（token）不会展示给�
 1. 克隆仓库。只需要 Python 3.9 或更高版本，不用安装其他依赖：
 
    ```sh
-   git clone https://github.com/functioner/English_Memorizer.git
-   cd English_Memorizer
+   git clone https://github.com/functioner/agentic_vocabulary_builder.git
+   cd agentic_vocabulary_builder
    ```
 
 2. 用 Codex 或 Claude Code 打开这个目录，说 **“开始今天的单词复习”**（英文

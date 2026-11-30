@@ -34,7 +34,7 @@ Use a persistent checkout on your Ubuntu server and authorized SSH access from y
 agent's environment. In the study chat, give the agent your actual alias and checkout path:
 
 > Use my vocabulary database over SSH on `my-vocab-server` at
-> `/home/me/English_Memorizer`. Use America/Los_Angeles for daily counts.
+> `/home/me/agentic_vocabulary_builder`. Use America/Los_Angeles for daily counts.
 > Start my daily vocabulary review.
 
 Keep using that checkout from any laptop, phone, or agent session. The default
@@ -50,7 +50,7 @@ The agent uses the JSON commands `next`, `answer`, and `stats` for the chat inte
 For direct terminal access, the optional SSH command is:
 
 ```sh
-ssh -t my-vocab-server 'cd ~/English_Memorizer && MEMO_TZ=America/Los_Angeles ./memo study'
+ssh -t my-vocab-server 'cd ~/agentic_vocabulary_builder && MEMO_TZ=America/Los_Angeles ./memo study'
 ```
 
 ## Study from your phone with Claude Code Remote Control
@@ -67,7 +67,7 @@ inside `tmux` so it outlives the SSH connection:
 ```sh
 ssh my-vocab-server
 tmux new -s memo            # later: tmux attach -t memo
-cd ~/English_Memorizer
+cd ~/agentic_vocabulary_builder
 claude
 ```
 
