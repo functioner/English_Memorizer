@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 400" width="680" height="400" role="img" aria-labelledby="t d">
+<title id="t">Study anywhere from one server</title>
+<desc id="d">The tool runs on your own server, which keeps the study database. From a phone, the Claude app connects to Claude Code on the server through Remote Control. From a laptop, Codex or Claude Code connects over SSH. Every device continues the same study progress.</desc>
+<style>
+  .bg { fill: #ffffff; }
+  .box { fill: #f4f7fb; stroke: #257de0; stroke-width: 1.5; }
+  .store { fill: #eaf2fc; stroke: #257de0; stroke-width: 2; }
+  .ask { fill: #fff6e5; stroke: #d28e05; stroke-width: 1.5; }
+  .group { fill: none; stroke: #9c9c9c; stroke-width: 1; stroke-dasharray: 5 4; }
+  .en { fill: #191919; font: 600 13px -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif; }
+  .zh { fill: #444444; font: 13px -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif; }
+  .lab { fill: #555555; font: 12px -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif; }
+  .gtitle { fill: #666666; font: 600 12px -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif; }
+  .edge { stroke: #666666; stroke-width: 1.5; fill: none; }
+  .dash { stroke-dasharray: 5 4; }
+  .head { fill: #666666; }
+  @media (prefers-color-scheme: dark) {
+    .bg { fill: #191919; }
+    .box { fill: #22262c; stroke: #338ced; }
+    .store { fill: #1d2a3a; stroke: #338ced; }
+    .ask { fill: #2e2716; stroke: #d28e05; }
+    .group { stroke: #777777; }
+    .en { fill: #efefef; } .zh { fill: #c8c8c8; } .lab, .gtitle { fill: #9c9c9c; }
+    .edge { stroke: #9c9c9c; } .head { fill: #9c9c9c; }
+  }
+</style>
+<rect class="bg" width="680" height="400" rx="10"/>
+<rect class="box" x="50.0" y="34.0" width="240" height="52" rx="8"/>
+<text class="en" x="170" y="56" text-anchor="middle">Phone: Claude app</text>
+<text class="zh" x="170" y="74" text-anchor="middle">手机：Claude App</text>
+<rect class="box" x="390.0" y="34.0" width="240" height="52" rx="8"/>
+<text class="en" x="510" y="56" text-anchor="middle">Laptop: Codex, Claude Code</text>
+<text class="zh" x="510" y="74" text-anchor="middle">电脑：Codex、Claude Code</text>
+<rect class="group" x="150" y="150" width="380" height="180" rx="10"/><text class="gtitle" x="162" y="168">Your server · 你的服务器</text>
+<rect class="box" x="190.0" y="184.0" width="300" height="52" rx="8"/>
+<text class="en" x="340" y="206" text-anchor="middle">Claude Code in tmux</text>
+<text class="zh" x="340" y="224" text-anchor="middle">常驻的 AI 智能体</text>
+<rect class="store" x="190.0" y="264.0" width="300" height="52" rx="8"/>
+<text class="en" x="340" y="286" text-anchor="middle">One study database</text>
+<text class="zh" x="340" y="304" text-anchor="middle">同一份学习进度</text>
+<path class="edge" d="M170,86 L170,120 L260,120 L260,184"/>
+<path class="head" d="M260,184 L264.5,175.0 L255.5,175.0 Z"/>
+<text class="lab" x="60" y="116" text-anchor="start">Remote Control</text>
+<path class="edge" d="M510,86 L510,120 L420,120 L420,184"/>
+<path class="head" d="M420,184 L424.5,175.0 L415.5,175.0 Z"/>
+<text class="lab" x="520" y="116" text-anchor="start">SSH</text>
+<path class="edge" d="M340,236 L340,264"/>
+<path class="head" d="M340,264 L344.5,255.0 L335.5,255.0 Z"/>
+<text class="lab" x="340" y="370" text-anchor="middle">Pick up where you left off on any device · 换设备也能接着学</text>
+</svg>

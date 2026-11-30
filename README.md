@@ -4,6 +4,8 @@
 
 释义对接**韦氏词典（Merriam-Webster）官方 API**：《韦氏大学词典》的义项、例句和同反义词，按 GRE 考点逐条对齐（持续对齐中）。韦氏数据不随仓库公开，自己构建需要申请 API 密钥并遵守韦氏的使用条款，[见说明](#中文简介)。
 
+📱 部署到自己的云服务器上，打开手机里的 Claude App 就能随时随地背单词，电脑和手机共用同一份进度。→ [随时随地用手机学](#随时随地用手机学)
+
 英音、美音分开标注：约 85% 的词带 IPA 音标，一半以上有来自 Wikimedia Commons 的真人发音，说“读给我听”就会给你发音链接。
 
 不考 GRE 也能用：托福、雅思、考研或你自己的生词本，交给 AI 就能换成你的词库。评错了随时更正，
@@ -11,8 +13,9 @@
 
 Learn GRE vocabulary, or any word list you bring, by chatting with an AI agent, with
 meanings from the official Merriam-Webster dictionary API (bring your own API key),
-British and American IPA, and human recordings.
-[English overview](#overview) · [Make it yours](#make-it-yours)
+British and American IPA, and human recordings. Deploy it on your own server and keep
+studying from your phone anytime.
+[English overview](#overview) · [Make it yours](#make-it-yours) · [Study anywhere](#study-anywhere-from-your-own-server)
 
 ## 对话示例
 
@@ -150,8 +153,24 @@ Agentic Vocabulary Builder 是一个 GRE 背单词智能体。在 Codex 或 Clau
   没有真人录音的词，安装 eSpeak NG 后可以生成合成发音，并会标明是合成的。全部来自
   Wiktionary 和 ipa-dict 的开放数据，不消耗词典配额。
 - **像跟老师对话**：评错了可以说“其实我不认识这个词”来更正；易混词、记忆技巧可以
-  让 AI 记成笔记；通过 Claude Code Remote Control 还能在手机上学。
+  让 AI 记成笔记。
+- **随时随地用手机学**：部署到自己的云服务器上，通勤、排队时打开手机就能接着背，
+  详见下一节。
 - **轻量、私有**：只需 Python 3.9+ 标准库，学习记录保存在你自己的机器上。
+
+## 随时随地用手机学
+
+![手机通过 Claude App 远程连接、电脑通过 SSH 连接同一台服务器，共用一份学习进度](docs/images/remote-study.svg)
+
+- **一台服务器，多台设备**：把仓库部署到你自己的云服务器（任何能运行 Python 的 Linux
+  主机都可以），学习数据库只放在服务器上。手机、公司电脑、家里电脑都连到同一台服务器，
+  进度永远同步，不会因为换设备而丢失。
+- **手机上直接学**：在服务器的 `tmux` 里开着 Claude Code，运行 `/remote-control`，再用手机上的
+  Claude App 打开链接，就能在手机上继续对话式复习。断网或锁屏也不怕，下次打开接着来。
+- **电脑上也能连**：Codex 或 Claude Code 可以通过 SSH 使用服务器上的同一个数据库。
+- 需要付费的 Claude 订阅才能使用 Remote Control。
+  [手机设置步骤](docs/study.md#study-from-your-phone-with-claude-code-remote-control) ·
+  [远程服务器设置](docs/study.md#use-the-same-database-from-a-remote-host)
 
 ## 打造你自己的词库
 
@@ -287,6 +306,19 @@ this public repository or paste them into chat.
 ### macOS
 
 The built-in `/usr/bin/python3` (3.9) and Homebrew's `python3` both work. To choose an interpreter, set `MEMO_PYTHON`, for example `MEMO_PYTHON=/usr/bin/python3 ./memo stats`. If downloads fail certificate checks under a python.org build, the tool falls back to the macOS system CA bundle. Running that build's `Install Certificates.command` also fixes it. Shard loading ignores Finder's `.DS_Store` and the AppleDouble `._*` files that macOS archives and external drives produce.
+
+## Study anywhere from your own server
+
+![Your phone connects through the Claude app's Remote Control and your laptop over SSH, both to one server that keeps a single study database](docs/images/remote-study.svg)
+
+Deploy the repository on your own server, such as any Linux host with Python. The study
+database lives there, so your phone and every computer continue the same progress.
+Keep Claude Code running in `tmux` on the server, start `/remote-control`, and open the
+link in the Claude app to study from your phone during a commute or a break. From a
+laptop, Codex or Claude Code can use the same database over SSH. Remote Control needs a
+paid Claude plan.
+[Phone setup](docs/study.md#study-from-your-phone-with-claude-code-remote-control) ·
+[Remote host setup](docs/study.md#use-the-same-database-from-a-remote-host)
 
 ## Make it yours
 

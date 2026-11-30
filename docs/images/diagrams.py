@@ -184,8 +184,26 @@ def custom_list():
     d.save("custom-list.svg")
 
 
+def remote_study():
+    d = Diagram(680, 400, "Study anywhere from one server",
+                "The tool runs on your own server, which keeps the study database. From a phone, the Claude app "
+                "connects to Claude Code on the server through Remote Control. From a laptop, Codex or Claude Code "
+                "connects over SSH. Every device continues the same study progress.")
+    d.node(170, 60, 240, "Phone: Claude app", "手机：Claude App")
+    d.node(510, 60, 240, "Laptop: Codex, Claude Code", "电脑：Codex、Claude Code")
+    d.group(150, 150, 380, 180, "Your server · 你的服务器")
+    d.node(340, 210, 300, "Claude Code in tmux", "常驻的 AI 智能体")
+    d.node(340, 290, 300, "One study database", "同一份学习进度", kind="store")
+    d.edge([(170, 86), (170, 120), (260, 120), (260, 184)], "Remote Control", (60, 116))
+    d.edge([(510, 86), (510, 120), (420, 120), (420, 184)], "SSH", (520, 116))
+    d.edge([(340, 236), (340, 264)])
+    d.text((340, 370), "Pick up where you left off on any device · 换设备也能接着学", anchor="middle")
+    d.save("remote-study.svg")
+
+
 if __name__ == "__main__":
     pipeline()
     study_loop()
     data_locations()
     custom_list()
+    remote_study()
