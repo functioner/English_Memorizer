@@ -217,7 +217,6 @@ def build(db, data, fallback=False):
         db.execute("DROP TABLE IF EXISTS licensed_edge")
         for word, record in snapshot(data, fallback, (active, rules), curated):
             ready = bool(record["meanings"] or record.get("source_glosses"))
-            priority = hashlib.sha256(word.encode()).hexdigest()
             comments = record.pop("comments")
             payload = dump(record)
             edges = [(targets.get(term) or term, edge["kind"]) for edge in record["relations"]
@@ -225,7 +224,8 @@ def build(db, data, fallback=False):
             db.executemany("INSERT OR IGNORE INTO edge VALUES (?, ?, ?)", (
                 (word, term, kind) for term, kind in edges
             ))
-            db.execute("INSERT INTO words VALUES (?, ?, ?, ?)", (word, payload, ready, priority))
+            # Older databases require a value in the unused priority column.
+            db.execute("INSERT INTO words VALUES (?, ?, ?, '')", (word, payload, ready))
             old = db.execute("SELECT * FROM note WHERE word = ?", (word,)).fetchone()
             if old is None:
                 db.execute("INSERT INTO note VALUES (?, ?, ?, 0)", (word, comments, comments))
@@ -422,7 +422,7 @@ def prompt(db, new_limit, tz, now=None):
         if entry is None and stats(db, tz, now)["introduced_today"] < new_limit:
             entry = db.execute("""
                 SELECT words.word FROM words LEFT JOIN progress USING(word)
-                WHERE ready = 1 AND progress.word IS NULL ORDER BY priority LIMIT 1
+                WHERE ready = 1 AND progress.word IS NULL ORDER BY random() LIMIT 1
             """).fetchone()
         if entry is None:
             return None

@@ -170,6 +170,42 @@ class Workflows(unittest.TestCase):
         matched = providers.mw_candidates([response], "run out")
         self.assertEqual([value["definition"] for value in matched.values()], ["become exhausted"])
 
+    def test_random_new_words_include_additions_after_rebuild(self):
+        now = 1700000000
+        with closing(store.connect(self.data / "study.sqlite3")) as db, closing(
+                store.connect(self.data / "other.sqlite3")) as other:
+            for connection in (db, other):
+                store.build(connection, self.data, fallback=True)
+
+            # Give the same two eligible rows opposite random rankings.
+            ranks = iter((0, 1))
+            db.create_function("random", 0, lambda: next(ranks))
+            other_ranks = iter((1, 0))
+            other.create_function("random", 0, lambda: next(other_ranks))
+            pending = store.prompt(db, 3, "UTC", now)
+            self.assertNotEqual(store.prompt(other, 3, "UTC", now)["word"], pending["word"])
+
+            self.words["appease"] = {
+                **self.words["allay"], "spellings": ["appease"], "sources": {"gre3000": [3]},
+            }
+            dataset.write_shard(self.data / "words" / "a.json", self.words)
+            evidence_path = self.data / "local" / "evidence" / "a.json"
+            evidence = dataset.load(evidence_path)
+            evidence["appease"] = {"gre3000:3": {"gloss": "pacify"}}
+            dataset.write_shard(evidence_path, evidence)
+            store.build(db, self.data, fallback=True)
+
+            self.assertEqual(store.prompt(db, 3, "UTC", now), pending)
+            store.answer(db, pending["token"], "yes", now)
+            # Two candidates in the first draw, one in the second.
+            ranks = iter((1, 0, 0))
+            remaining = []
+            for _ in range(2):
+                prompt = store.prompt(db, 3, "UTC", now)
+                remaining.append(prompt["word"])
+                store.answer(db, prompt["token"], "yes", now)
+            self.assertCountEqual(remaining, self.words.keys() - {pending["word"]})
+
     def test_headword_merge_preserves_reviews_comments_and_both_source_rows(self):
         with closing(store.connect(self.data / "study.sqlite3")) as db:
             store.build(db, self.data, fallback=True)

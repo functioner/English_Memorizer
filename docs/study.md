@@ -51,7 +51,13 @@ The study workflow follows the three-way recall and due-review model exposed by 
 | `no` | Forgot the meaning | In 10 minutes |
 | `unsure` | Recall was partial or fuzzy | Within 24 hours |
 
-The due queue is ordered oldest first and new words have a stable order across rebuilds. One outstanding prompt is shared across terminal and chat sessions. Repeating an answer with the same token and rating returns the reveal without recording a second review. This is a local schedule with its own history.
+Due reviews come first, oldest first. Within the daily new-word limit, each new
+prompt draws randomly from all studyable words you haven't reviewed yet. After
+you rebuild the same database, newly added studyable words join that pool and
+your review history carries over. One outstanding prompt is shared across
+terminal and chat sessions. Repeating an answer with the same token and rating
+returns the reveal without recording a second review. This is a local schedule
+with its own history.
 
 ## Comments and audit trail
 
