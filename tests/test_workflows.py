@@ -12,7 +12,7 @@ from zipfile import ZipFile
 
 from english_memorizer import anki, dataset, headwords, legacy_mw, merriam_webster as mw
 from english_memorizer import pronunciation, providers, store
-from english_memorizer.__main__ import checked_words
+from english_memorizer.__main__ import checked_words, execute, parser
 
 # Fixtures created by the previous EMMW1 writer with the test keys below.
 LEGACY_SHARD = base64.b64decode(
@@ -60,6 +60,45 @@ class Workflows(unittest.TestCase):
             "abate": {"gre3000:1": {"gloss": "reduce in intensity"}},
             "allay": {"gre3000:2": {"gloss": "calm or ease"}},
         })
+
+    def test_mw_batch_archives_partial_results_and_fresh_checkout_reuses_them(self):
+        body = [mw_entry(self.word, ["reduce in intensity"])]
+        args = parser().parse_args(["--data", str(self.data), "fetch", "collegiate"])
+
+        def interrupted(db, provider, *args):
+            providers.save_response(db, provider, self.word, self.word, body)
+            providers.save_response(db, provider, "allay", "allay", ["alloy"])
+            raise ValueError("simulated batch error")
+
+        with patch.object(providers, "fetch", side_effect=interrupted):
+            with self.assertRaisesRegex(ValueError, "simulated batch error"):
+                execute(args)
+
+        archive = mw.directory(self.data) / "responses" / "collegiate" / "a.json"
+        self.assertEqual(dataset.load(archive)[self.word], {"query": self.word, "body": body})
+        with closing(providers.connect_cache(self.data / "local" / "responses.sqlite3")) as cache:
+            self.assertEqual(cache.execute("SELECT count(*) FROM response").fetchone()[0], 0)
+        with closing(providers.connect_cache(self.data / "fresh.sqlite3")) as new_cache:
+            providers.load_mw_archive(new_cache, self.data)
+            self.assertEqual(providers.response_for(new_cache, "collegiate", self.word), (self.word, body))
+            with patch.object(providers, "request_settings") as settings:
+                self.assertEqual(providers.fetch(new_cache, "collegiate", [self.word], 1, 1)["attempted"], 0)
+                settings.assert_not_called()
+            self.assertEqual(providers.cached_misses(new_cache, {}, None, False)[0]["suggestions"], ["alloy"])
+
+    def test_mw_backup_retries_without_clearing_quota_or_oxford_cache(self):
+        with closing(providers.connect_cache(self.data / "cache.sqlite3")) as cache:
+            providers.reserve(cache, "thesaurus", 1)
+            providers.save_response(cache, "thesaurus", self.word, self.word, [])
+            providers.save_response(cache, "en-gb", self.word, self.word, {"results": []})
+            with patch.object(providers, "write_shard", side_effect=OSError("disk full")):
+                with self.assertRaisesRegex(OSError, "disk full"):
+                    providers.backup_mw(cache, self.data)
+            self.assertEqual(providers.response_for(cache, "thesaurus", self.word), (self.word, []))
+            self.assertEqual(providers.backup_mw(cache, self.data)["responses_written"], 1)
+            self.assertEqual(providers.backup_mw(cache, self.data)["responses_written"], 0)
+            self.assertFalse(providers.reserve(cache, "thesaurus", 1))
+            self.assertEqual(providers.response_for(cache, "en-gb", self.word), (self.word, {"results": []}))
 
     def test_curated_senses_and_dialect_audio_round_trip(self):
         thesaurus = mw_entry(self.word, ["make less intense"], {

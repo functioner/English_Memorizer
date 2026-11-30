@@ -32,26 +32,27 @@ Ask Codex to **“Review questionable headwords before enrichment”** to check 
 
 `data/English/words/` contains 26 UTF-8 JSON files with normalized headwords as object keys. Each word occupies one line, so edits and Git diffs stay localized. `data/English/sources.json` records the source revision, counts and checksums. The [data guide](docs/dataset.md) covers source repairs, provider permissions, daily collection, and sense-by-sense curation. Run `./memo audit` to see which meanings, thesaurus links, or pronunciation records still need attention.
 
-The SQLite database, raw provider responses, GRE glosses, curated Merriam-Webster entries, and pronunciation records stay local and out of Git. The pronunciation importer uses Wiktionary, Wikimedia Commons audio links, and `ipa-dict`. Merriam-Webster supplies curated meanings and thesaurus entries. [Pronunciation setup](docs/dataset.md#british-and-american-pronunciation)
+The SQLite database, GRE glosses, and pronunciation records stay local. The pronunciation importer uses Wiktionary, Wikimedia Commons audio links, and `ipa-dict`. Merriam-Webster supplies curated meanings and thesaurus entries. [Pronunciation setup](docs/dataset.md#british-and-american-pronunciation)
 
-### Merriam-Webster keys and local data
+### Private Merriam-Webster data
 
-Curated entries are readable JSON files in `data/English/merriam-webster/`.
-Git ignores that directory, the SQLite caches and study database, and your
-credentials file. Use `./memo candidates WORD` to inspect cached dictionary
-candidates for a word.
+The private `data/English/merriam-webster/` submodule holds readable JSON for
+downloaded dictionary and thesaurus responses and curated entries. To get the
+assets on this machine, use a GitHub SSH identity with access and run:
+
+```sh
+git submodule update --init -- data/English/merriam-webster
+```
+
+You can study with the original GRE glosses without access to the submodule.
+See the dataset guide for migrating an older local folder and saving batches
+to the private repository. [Merriam-Webster storage](docs/dataset.md#private-merriam-webster-storage)
 
 Set `MW_DICTIONARY_KEY` or `MW_THESAURUS_KEY` for the reference you fetch,
 or enter your keys in an ignored copy of
 [the example config](config/merriam-webster.example.json).
 `MEMO_MW_KEYS` points to a config elsewhere. Curation, builds, and study
-use the local records without API credentials. Never commit or paste the keys.
-Because these records are not in Git, copy `data/English/merriam-webster/` and
-`data/English/local/` privately to any other machine you study on.
-
-If you have older encrypted records, run `./memo mw-migrate` once with
-the original keys, then rebuild the same study database to retain progress.
-[Migration details](docs/dataset.md#migrate-older-merriam-webster-data)
+use checked-out records without API credentials. Never commit or paste the keys.
 
 ### macOS
 

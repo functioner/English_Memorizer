@@ -5,7 +5,7 @@ import json
 import os
 import sqlite3
 import sys
-from contextlib import closing, nullcontext
+from contextlib import closing
 from pathlib import Path
 from zoneinfo import ZoneInfoNotFoundError
 
@@ -80,6 +80,7 @@ def parser():
 
     cmd = commands.add_parser("mw-migrate", help="convert legacy Merriam-Webster data to readable JSON")
     cmd.add_argument("--from-keys", type=Path, metavar="FILE", help="key file used for legacy encrypted data")
+    commands.add_parser("mw-backup", help="move previously saved Merriam-Webster responses into the private checkout")
 
     cmd = commands.add_parser("audit", help="count unfinished or unavailable enrichment")
     cmd.add_argument("--sample", type=at_least(0), default=10)
@@ -140,8 +141,7 @@ def checked_words(data, requested):
 def enrichment(args):
     requested = args.word if args.command == "fetch" else getattr(args, "words", None)
     cache = args.data / "local" / "responses.sqlite3"
-    guard = nullcontext() if args.command == "candidates" else write_lock(args.data)
-    with guard, closing(providers.connect_cache(cache)) as db:
+    with write_lock(args.data), closing(providers.connect_cache(cache)) as db:
         words, selected = checked_words(args.data, requested)
         variants = {form for record in words.values()
                     for form, rule in record.get("headword_forms", {}).items() if rule["kind"] == "variant"}
@@ -153,8 +153,18 @@ def enrichment(args):
                 selected = [form]
             if args.query is not None and args.form is None and len(args.word or []) != 1:
                 raise ValueError("--query requires exactly one --word or --form")
-            is_mw = args.provider in ("collegiate", "thesaurus")
+            is_mw = args.provider in providers.MW_PROVIDERS
             daily = args.daily_limit if args.daily_limit is not None else (1000 if is_mw else 100)
+            if is_mw:
+                merriam_webster.require_checkout(args.data)
+                providers.backup_mw(db, args.data)
+                providers.load_mw_archive(db, args.data, args.provider,
+                                          selected if args.word or args.form else None)
+                try:
+                    return providers.fetch(db, args.provider, selected, args.limit, daily,
+                                           args.query, args.refresh or args.query is not None)
+                finally:
+                    providers.backup_mw(db, args.data)
             return providers.fetch(db, args.provider, selected, args.limit, daily,
                                    args.query, args.refresh or args.query is not None)
         if args.command == "candidates":
@@ -162,10 +172,14 @@ def enrichment(args):
                 raise ValueError("Choose either explicit words or --pending")
             if not args.pending and not args.words:
                 raise ValueError("Provide at least one word or --pending")
+            lookups = None
+            if args.words:
+                lookups = {form for word in selected for form in (word, *words[word].get("headword_forms", {}))}
+            providers.load_mw_archive(db, args.data, words=lookups)
             if args.pending:
                 fetched = {provider: {row[0] for row in db.execute(
-                    "SELECT word FROM response WHERE provider = ?", (provider,)
-                )} for provider in ("collegiate", "thesaurus")}
+                    "SELECT word FROM cached_response WHERE provider = ?", (provider,)
+                )} for provider in providers.MW_PROVIDERS}
                 selected = [
                     word for word, record in store.snapshot(args.data)
                     if word in fetched["collegiate"] and (
@@ -177,7 +191,13 @@ def enrichment(args):
             curated = merriam_webster.curated(args.data)
             return [providers.candidates(db, args.data, word, words[word], evidence, curated) for word in selected]
         if args.command == "curate":
-            return {"words_written": providers.curate(db, args.data, words, load(args.file))}
+            merriam_webster.require_checkout(args.data)
+            decisions = load(args.file)
+            if not isinstance(decisions, dict):
+                raise ValueError("Curation decisions must be a JSON object keyed by word")
+            lookups = {form for word in decisions for form in (word, *words.get(word, {}).get("headword_forms", {}))}
+            providers.load_mw_archive(db, args.data, words=lookups)
+            return {"words_written": providers.curate(db, args.data, words, decisions)}
         return {"words_written": providers.save_pronunciations(db, args.data, [*selected, *sorted(variants)])}
 
 
@@ -230,18 +250,23 @@ def execute(args):
                 return headwords.write_decision(args.data, args.word, args.kind, args.to, args.reason)
         result = headwords.scan(args.data, args.word, args.include_reviewed)
         cache = args.data / "local" / "responses.sqlite3"
-        if args.cached and cache.is_file():
-            with closing(providers.connect_cache(cache)) as db:
+        if args.cached:
+            with write_lock(args.data), closing(providers.connect_cache(cache)) as db:
+                providers.load_mw_archive(db, args.data, "collegiate")
                 result["cached_dictionary_misses"] = providers.cached_misses(
                     db, headwords.read_rules(args.data), args.word, args.include_reviewed)
         return result
     if command == "audit":
         return store.audit(args.data, args.sample)
-    if command == "mw-migrate":
-        from . import legacy_mw
+    if command in ("mw-backup", "mw-migrate"):
         with write_lock(args.data), closing(
                 providers.connect_cache(args.data / "local" / "responses.sqlite3")) as db:
-            return legacy_mw.migrate(db, args.data, args.from_keys)
+            merriam_webster.require_checkout(args.data)
+            report = {}
+            if command == "mw-migrate":
+                from . import legacy_mw
+                report = legacy_mw.migrate(db, args.data, args.from_keys)
+            return {**report, **providers.backup_mw(db, args.data)}
     if command == "pronunciations":
         if args.from_oxford_cache:
             if args.ipa_dict_dir:

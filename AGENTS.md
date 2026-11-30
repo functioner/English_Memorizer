@@ -102,7 +102,8 @@ part of speech and check each sense in a multi-meaning row. Preserve prior corre
 choices when revising a decision. Use `unmatched` with a reason where a source sense
 remains uncovered. Keep pronunciation variants tied to their provider dialects.
 
-Keep readable Merriam-Webster shards under the ignored `data/English/merriam-webster/`
-directory. Keep raw responses under `data/English/local/`. Keep credentials on the
-study host and provider content out of tracked files. Never print, paste, or commit
-`config/merriam-webster.json` or the key values.
+Keep readable Merriam-Webster shards and raw responses in the private submodule
+at `data/English/merriam-webster/`. The main repository tracks only the submodule
+reference. Verify that the asset remote is private before pushing provider data,
+and push only when authorized. Keep the quota ledger and credentials on the study
+host. Never print, paste, or commit `config/merriam-webster.json` or the key values.

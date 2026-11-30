@@ -9,7 +9,6 @@ __pycache__/
 .env
 /state/
 /data/English/local/
-/data/English/merriam-webster/
 .tmp-*
 # Merriam-Webster API keys (copy config/merriam-webster.example.json); never commit.
 /config/merriam-webster.json

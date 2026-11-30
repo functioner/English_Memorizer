@@ -11,7 +11,8 @@ from urllib.parse import quote, urlencode
 from urllib.request import Request, urlopen
 
 from . import merriam_webster as mw
-from .dataset import bucket, dump, https_context, key, load, network_error, shards, source_refs, wordlist_refs, write_shard
+from .dataset import (bucket, dump, https_context, key, load, merge_shards, network_error,
+                      shard_paths, shards, source_refs, wordlist_refs, write_shard)
 
 PROVIDERS = ("collegiate", "thesaurus", "en-gb", "en-us")
 MW_PROVIDERS = ("collegiate", "thesaurus")
@@ -34,8 +35,55 @@ def connect_cache(path):
         );
         CREATE TABLE IF NOT EXISTS request_log (provider TEXT, attempted INTEGER);
         CREATE INDEX IF NOT EXISTS provider_attempt ON request_log(provider, attempted);
+        PRAGMA temp_store = FILE;
+        CREATE TEMP TABLE mw_archive (
+            provider TEXT, word TEXT, query TEXT, body TEXT,
+            PRIMARY KEY (provider, word)
+        );
+        CREATE TEMP VIEW cached_response AS
+            SELECT provider, word, query, body FROM response
+            UNION ALL
+            SELECT archive.provider, archive.word, archive.query, archive.body
+            FROM mw_archive AS archive
+            WHERE NOT EXISTS (SELECT 1 FROM response AS local
+                              WHERE local.provider = archive.provider AND local.word = archive.word);
     """)
     return db
+
+
+def load_mw_archive(db, data, only=None, words=None):
+    root = mw.directory(data) / "responses"
+    letters = {bucket(word) for word in words} if words is not None else None
+    with db:
+        for provider in ((only,) if only else MW_PROVIDERS):
+            for path in shard_paths(root / provider, ".json"):
+                if letters is not None and path.stem not in letters:
+                    continue
+                records = merge_shards([(path, load(path))])
+                for record in records.values():
+                    if not isinstance(record.get("query"), str) or not isinstance(record.get("body"), list):
+                        raise ValueError(f"Invalid Merriam-Webster response record in {path}")
+                db.executemany("INSERT INTO mw_archive VALUES (?, ?, ?, ?)", (
+                    (provider, word, record["query"], dump(record["body"])) for word, record in records.items()
+                ))
+
+
+def backup_mw(db, data):
+    """Move saved MW lookups into the asset checkout before clearing their staging rows."""
+    root = mw.directory(data) / "responses"
+    groups = {}
+    with db:
+        db.execute("BEGIN IMMEDIATE")
+        for row in db.execute("SELECT * FROM response WHERE provider IN ('collegiate', 'thesaurus')"):
+            provider, word, lookup, body = row
+            path = root / provider / f"{bucket(word)}.json"
+            groups.setdefault(path, {})[word] = {"query": lookup, "body": decode_body(body)}
+        for path, staged in groups.items():
+            records = merge_shards([(path, load(path))]) if path.exists() else {}
+            records.update(staged)
+            write_shard(path, records)
+        deleted = db.execute("DELETE FROM response WHERE provider IN ('collegiate', 'thesaurus')").rowcount
+    return {"responses_written": deleted, "shards_written": len(groups)}
 
 
 def request_settings(provider):
@@ -76,15 +124,18 @@ def fetch(db, provider, words, limit, daily_limit, query=None, refresh=False):
         "SELECT 1 FROM response WHERE provider = ? AND typeof(body) = 'blob' LIMIT 1", (provider,)
     ).fetchone():
         raise ValueError(f"Legacy cached responses are present. {mw.MIGRATE}")
-    base, params, auth = request_settings(provider)
+    settings = None
     report = {"provider": provider, "attempted": 0, "saved": 0, "missing": 0}
     for word in words:
         if not refresh and db.execute(
-            "SELECT 1 FROM response WHERE provider = ? AND word = ?", (provider, word)
+            "SELECT 1 FROM cached_response WHERE provider = ? AND word = ?", (provider, word)
         ).fetchone():
             continue
         if report["attempted"] >= limit:
             break
+        if settings is None:
+            settings = request_settings(provider)
+        base, params, auth = settings
         if not reserve(db, provider, daily_limit):
             report["quota_reached"] = True
             break
@@ -126,7 +177,7 @@ def decode_body(stored):
 
 
 def response_for(db, provider, word):
-    row = db.execute("SELECT query, body FROM response WHERE provider = ? AND word = ?",
+    row = db.execute("SELECT query, body FROM cached_response WHERE provider = ? AND word = ?",
                      (provider, word)).fetchone()
     return (row["query"], decode_body(row["body"])) if row else (word, None)
 
@@ -134,7 +185,7 @@ def response_for(db, provider, word):
 def cached_misses(db, rules, word, include_reviewed):
     selected = key(word) if word is not None else None
     result = []
-    for row in db.execute("SELECT * FROM response WHERE provider = 'collegiate' ORDER BY word"):
+    for row in db.execute("SELECT * FROM cached_response WHERE provider = 'collegiate' ORDER BY word"):
         term = row["word"]
         if selected is not None and term != selected and rules.get(term, {}).get("target") != selected:
             continue

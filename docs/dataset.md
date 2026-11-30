@@ -42,10 +42,10 @@ and SHA-256 digests. The [GRE-CN license](../data/English/GRE-CN-LICENSE.txt) is
 
 `./memo seed` validates the manifest and rebuilds the input evidence in
 `data/English/local/evidence/`. The tracked shards contain headwords and source
-references. The original glosses and examples and the provider records stay
-local. The Anki package is read during `seed` and is not saved. The curated Merriam-Webster entries
-are stored as readable JSON in `data/English/merriam-webster/`, which Git ignores. The private
-IPA and audio links are stored in `data/English/local/pronunciations/`.
+references. The original glosses and examples stay local. The Anki package is
+read during `seed` and is not saved. Merriam-Webster records live in the private
+submodule at `data/English/merriam-webster/`. IPA and audio links are stored in
+`data/English/local/pronunciations/`.
 
 ### Rebuild from local inputs
 
@@ -122,28 +122,49 @@ At 1,000 lookups per reference per day, a first pass over the 12,070 study
 headwords takes about 13 days, with both references fetched in parallel. Retries
 with `--query` count against the same quota.
 
-The private response cache (`local/responses.sqlite3`) saves each completed request. The next invocation skips cached lookups, including spelling suggestions and actual misses. The rolling 24-hour cap defaults to 1,000 attempts per Merriam-Webster work, counts failed attempts, and uses the same database across runs. Set `--daily-limit` to match your agreement and other usage. A transport error or rate limit ends the current batch. To retry an existing word or supply a documented variant, use `--word WORD --refresh` or `--word WORD --query PROVIDER_SPELLING`. Check the provider spelling and its actual senses before accepting an alternate lookup.
+Each completed request is staged in `local/responses.sqlite3` until it is saved to the private checkout. A batch also saves completed requests if a later request fails. Run `./memo mw-backup` to recover staged results after an interrupted batch, or resume fetching to save them automatically. Future batches skip archived lookups, including spelling suggestions and misses. The rolling 24-hour cap defaults to 1,000 attempts per work, counts failed attempts, and stays in the local SQLite database. Set `--daily-limit` to match your agreement and other usage. Use `--word WORD --refresh` or `--word WORD --query PROVIDER_SPELLING` to retry a lookup. Check the provider spelling and its senses before accepting an alternate lookup.
 
-### Readable local storage
+### Private Merriam-Webster storage
 
-Open `data/English/merriam-webster/a.json` for curated headwords beginning with
-`a`. Each letter’s file contains readable JSON keyed by word. Run
-`./memo build` with your usual options after editing a shard to refresh the study
-database. The original API responses are JSON text in
-`data/English/local/responses.sqlite3`. Use `./memo candidates WORD` to inspect
-the parsed cached senses and suggestions. Git ignores these files, the study
-database, and the credentials file. Fetching each reference requires its own
-key. Reading local data, curation, and study work without keys.
+With SSH access to the private asset repository, initialize the submodule from
+the main checkout. If the old folder already contains Merriam-Webster files,
+follow the migration instructions below first.
+
+```sh
+git submodule update --init -- data/English/merriam-webster
+```
+
+The main repository tracks the submodule URL and a pinned commit. Curated
+headwords beginning with `a` are in `data/English/merriam-webster/a.json`.
+Original API results are under `responses/collegiate/` and
+`responses/thesaurus/` within that checkout. Both use lettered JSON files keyed
+by word. `./memo candidates WORD` reads archived results without spending
+quota. `./memo build` with your usual options loads curated data into the study
+database. Credentials, request history, and study state stay on the study host.
+
+Enrich from one checkout so batches and the quota ledger stay together. Run
+`git -C data/English/merriam-webster switch main` and
+`git -C data/English/merriam-webster pull --ff-only` before collecting a new
+batch. When ready to back it up, review, commit, and push the changed JSON
+from inside the private submodule. Finish backing up staged results before
+switching versions. Then stage `data/English/merriam-webster` in the main
+repository and commit the updated pointer so other checkouts can get that revision.
 
 ### Migrate older Merriam-Webster data
 
-Run `./memo mw-migrate` with the dictionary and thesaurus keys originally used
-for the encrypted data. If the current keys differ, pass
-`./memo mw-migrate --from-keys PATH` with the old keys in the example config
-format. The command also imports old JSON shards in `local/curated/`. It saves
-readable shards in `data/English/merriam-webster/`, converts cached responses in
-place, and moves the original shard files to
-`data/English/local/merriam-webster-legacy/`. The request log is kept.
+If an older checkout has an ignored `data/English/merriam-webster/` directory,
+move it to `data/English/local/merriam-webster-old/` before initializing the
+submodule. Copy its lettered `.json` and `.enc` files into the new checkout.
+If a JSON shard already exists there, merge its word entries with the older
+copy and review any conflicts before saving.
+
+Run `./memo mw-backup` to move readable Merriam-Webster responses from the old
+SQLite cache into the submodule. If you have encrypted records or old JSON
+shards in `local/curated/`, run `./memo mw-migrate` instead. For encrypted data,
+use both original keys or supply `--from-keys PATH` with the original keys in
+the example config format. The command saves the readable assets and archives
+the old shard files in `data/English/local/merriam-webster-legacy/`. Both
+commands keep the local request log and any Oxford responses.
 
 Rebuild the same study database afterward with `./memo build` or
 `./memo build --source-fallback`, whichever you normally use. Rebuilding

@@ -4,7 +4,7 @@ import json
 import os
 from pathlib import Path
 
-from .dataset import ROOT, atomic_text, shard_paths, shards
+from .dataset import DATA, ROOT, atomic_text, shard_paths, shards
 
 DEFAULT_CONFIG = ROOT / "config" / "merriam-webster.json"
 CREDENTIALS = {
@@ -44,6 +44,13 @@ def api_keys(providers, path=None):
 
 def directory(data):
     return data / "merriam-webster"
+
+
+def require_checkout(data):
+    if data.resolve() == DATA.resolve() and not (directory(data) / ".git").exists():
+        raise ValueError("Initialize the private Merriam-Webster checkout with "
+                         "`git submodule update --init -- data/English/merriam-webster`. "
+                         "If the old local directory exists, follow the migration guide first.")
 
 
 def legacy_paths(data):

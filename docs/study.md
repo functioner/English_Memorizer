@@ -30,9 +30,9 @@ Keep using that checkout from any laptop, phone, or Codex session. The default
 database is `state/memorizer.sqlite3` within the checkout. For a custom location use
 the same `MEMO_DB` and `MEMO_TZ` across sessions. `--db` and `--data` can also be
 placed before the subcommand. Keep provider credentials on the study host.
-Curated Merriam-Webster entries (`data/English/merriam-webster/`) and the
-`data/English/local/` directory are not in Git, so enrich on the study host or
-copy those directories there privately.
+Initialize the private Merriam-Webster submodule on the study host if you use
+curated entries. Keep `data/English/local/` on that host or transfer it privately.
+[Private asset setup](dataset.md#private-merriam-webster-storage)
 
 Codex uses the JSON commands `next`, `answer`, and `stats` for the chat interaction.
 For direct terminal access, the optional SSH command is:
@@ -50,6 +50,9 @@ that host and checkout. Follow this checklist when the database itself moves.
   host. Record the output of `./memo stats` with your usual timezone and paths.
 - [ ] Clone the repository on the new host and check out the same revision.
   Bring over any uncommitted vocabulary edits you want to keep.
+- [ ] If you study curated Merriam-Webster entries, initialize the private submodule
+  at the same revision using authorized GitHub SSH access. Bring over any local
+  dictionary edits that have yet to be pushed to the private asset repository.
 - [ ] Privately copy these Git-ignored files from the old host while the tool
   is idle. If you use `MEMO_DATA` or `--data`, copy the data directories from
   your custom data root.
@@ -59,7 +62,6 @@ that host and checkout. Follow this checklist when the database itself moves.
     backup API.
   - `data/English/local/` for GRE glosses and examples, pronunciations, and the
     provider cache and request history.
-  - `data/English/merriam-webster/`, if present, for curated dictionary entries.
 - [ ] Set the new host's database and data paths if customized, and keep your
   usual `MEMO_TZ` (for example, `America/Los_Angeles`). Run `./memo stats` on the
   new host and compare your studyable word count and progress with the old host.
