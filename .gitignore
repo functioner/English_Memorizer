@@ -10,9 +10,6 @@ __pycache__/
 /state/
 /data/English/local/
 .tmp-*
-# Merriam-Webster API keys (copy config/merriam-webster.example.json); never commit.
-/config/merriam-webster.json
-/config/*.local.json
 # macOS Finder metadata and AppleDouble files
 .DS_Store
 ._*

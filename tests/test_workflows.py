@@ -510,15 +510,15 @@ class MerriamWebsterStorage(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "MW_THESAURUS_KEY"):
                     mw.api_keys(("thesaurus",), path)
 
-    def test_private_asset_keys_back_up_the_local_config(self):
-        local, private = self.data / "local.json", self.data / "keys.json"
+    def test_keys_come_from_the_private_asset_repository(self):
+        self.assertEqual(mw.DEFAULT_CONFIG, mw.directory(dataset.DATA) / "keys.json")
+        private = self.data / "keys.json"
         private.write_text(json.dumps({"dictionary_key": "private-d", "thesaurus_key": "private-t"}))
         clean = {"MEMO_MW_KEYS": "", "MW_DICTIONARY_KEY": "", "MW_THESAURUS_KEY": ""}
-        with patch.dict("os.environ", clean), patch.object(mw, "DEFAULT_CONFIG", local), \
-                patch.object(mw, "PRIVATE_CONFIG", private):
+        with patch.dict("os.environ", clean), patch.object(mw, "DEFAULT_CONFIG", private):
             self.assertEqual(mw.api_keys(("thesaurus",)), {"thesaurus": "private-t"})
-            local.write_text(json.dumps({"dictionary_key": "local-d"}))
-            self.assertEqual(mw.api_keys(("collegiate",)), {"collegiate": "local-d"})
+            with patch.dict("os.environ", {"MW_DICTIONARY_KEY": "env-d"}):
+                self.assertEqual(mw.api_keys(("collegiate",)), {"collegiate": "env-d"})
 
     def test_migrate_legacy_cache_and_shard_and_rebuild_in_place(self):
         data = self.data

@@ -50,13 +50,12 @@ also works without submodule access. Back up new batches by pushing the private
 asset commit first, then committing and pushing the new submodule pin here.
 [Backup commands](docs/dataset.md#back-up-an-enrichment-batch) · [Older-cache migration](docs/dataset.md#migrate-older-merriam-webster-data)
 
-Set `MW_DICTIONARY_KEY` or `MW_THESAURUS_KEY` for the reference you fetch,
-or enter your keys in an ignored copy of
-[the example config](config/merriam-webster.example.json).
-`MEMO_MW_KEYS` points to a config elsewhere. If that local config is missing,
-the tool uses the backup copy `keys.json` in the private submodule, so a new
-host gets the keys with `git submodule update --init`. Curation, builds, and
-study use checked-out records without API credentials. Never commit the keys to
+The API keys are tracked in `keys.json` in the private submodule, and the tool
+reads them from there, so a new host gets them with `git submodule update --init`.
+Without submodule access, set `MW_DICTIONARY_KEY` or `MW_THESAURUS_KEY` for the
+reference you fetch, or point `MEMO_MW_KEYS` at a file in the format of
+[the example config](config/merriam-webster.example.json). Curation, builds, and
+study use checked-out records without API credentials. Never copy the keys into
 this public repository or paste them into chat.
 
 ### macOS

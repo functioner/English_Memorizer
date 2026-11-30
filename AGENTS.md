@@ -105,6 +105,7 @@ remains uncovered. Keep pronunciation variants tied to their provider dialects.
 Keep readable Merriam-Webster shards and raw responses in the private submodule
 at `data/English/merriam-webster/`. The main repository tracks only the submodule
 reference. Verify that the asset remote is private before pushing provider data,
-and push only when authorized. Keep the quota ledger on the study host. The keys may be committed only as `keys.json` in the private
-`data/English/merriam-webster/` repository. Never print or paste the key values,
-and never commit `config/merriam-webster.json` or the keys to this repository.
+and push only when authorized. Keep the quota ledger on the study host. The API keys live in `keys.json` in the private
+`data/English/merriam-webster/` repository, which the tool reads directly.
+Never print or paste the key values, and never copy them into this public
+repository.

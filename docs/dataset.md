@@ -111,10 +111,10 @@ canonical card.
 Merriam-Webster requires written approval for automated queries. Confirm the applicable storage and use rights for the collection workflow with the provider. Its published non-commercial quota is 1,000 queries per reference work per day, with up to two reference works. This tool uses the Collegiate Dictionary and Collegiate Thesaurus. [Merriam-Webster API terms](https://dictionaryapi.com/info/terms-of-service)
 
 Set up the [private asset checkout](#private-merriam-webster-storage) before
-fetching. With the applicable permissions, copy `config/merriam-webster.example.json`
-to `config/merriam-webster.json` (ignored by Git) and enter the key for each
-reference you plan to fetch. The environment variables `MW_DICTIONARY_KEY` and
-`MW_THESAURUS_KEY` take precedence over the file. Run batches manually.
+fetching. With the applicable permissions, keep both keys in `keys.json` in the
+private submodule (format: `config/merriam-webster.example.json`), or set an
+environment variable for each reference you plan to fetch. `MW_DICTIONARY_KEY`
+and `MW_THESAURUS_KEY` take precedence over the file. Run batches manually.
 
 ```sh
 ./memo fetch collegiate --limit 200
@@ -144,9 +144,9 @@ Original API results are under `responses/collegiate/` and
 `responses/thesaurus/` within that checkout. Both use lettered JSON files keyed
 by word. `./memo candidates WORD` reads archived results without spending
 quota. `./memo build` with your usual options loads curated data into the study
-database. The submodule also keeps `keys.json`, a backup of your API keys in
-the format of `config/merriam-webster.example.json`. It is used when
-`config/merriam-webster.json` is absent. Request history and study state stay
+database. The submodule also tracks `keys.json` with your API keys in the
+format of `config/merriam-webster.example.json`, and the tool reads the keys
+from it. Request history and study state stay
 on the study host.
 
 ### Back up an enrichment batch
