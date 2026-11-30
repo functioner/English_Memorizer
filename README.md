@@ -2,7 +2,11 @@
 
 用 AI 对话背 GRE 单词：一次问一个词，你答记得 / 忘了 / 模糊，它揭晓释义和发音，并按遗忘曲线安排复习。
 
-Learn GRE vocabulary by chatting with an AI agent. [English overview](#overview)
+不考 GRE 也能用：托福、雅思、考研或你自己的生词本，交给 AI 就能换成你的词库。评错了随时更正，
+笔记和纠错都会被记住，让卡片越用越好。→ [打造你自己的词库](#打造你自己的词库)
+
+Learn GRE vocabulary, or any word list you bring, by chatting with an AI agent.
+[English overview](#overview) · [Make it yours](#make-it-yours)
 
 ## 对话示例
 
