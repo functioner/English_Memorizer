@@ -89,6 +89,29 @@ AI 在后台调用 `./memo` 的 JSON 命令，令牌（token）不会展示给�
 
 ## 开始使用
 
+### 方式一：复制一段话给 AI（不会用终端也没关系）
+
+打开一个能执行命令的 AI 智能体，例如 Codex（ChatGPT 桌面版里的 Codex）或 Claude Code
+（Claude 桌面版、网页版 claude.ai/code）。普通的聊天机器人不能运行程序，用不了。然后把下面
+这段话复制进去（时区可以改成你所在的地方）：
+
+```text
+请帮我使用这个背单词智能体：https://github.com/functioner/agentic_vocabulary_builder
+1. 把这个仓库克隆到我的电脑上；如果已经克隆过，就直接进入那个目录。
+2. 阅读仓库里的 AGENTS.md，按里面的说明准备好词库和发音数据。
+3. 开始今天的单词复习，每次只问一个词，全程用中文和我对话。我的时区是 Asia/Shanghai。
+```
+
+AI 会自己完成下载和准备，然后问你第一个词。以后想继续学，就在新对话里说：
+
+```text
+进入之前克隆的 agentic_vocabulary_builder 目录，继续今天的单词复习。
+```
+
+### 方式二：把仓库克隆到自己电脑上（推荐）
+
+学习记录保存在你自己的电脑或服务器上，长期使用更稳妥，还可以用手机远程接着学。
+
 1. 克隆仓库。只需要 Python 3.9 或更高版本，不用安装其他依赖：
 
    ```sh
@@ -99,6 +122,9 @@ AI 在后台调用 `./memo` 的 JSON 命令，令牌（token）不会展示给�
 2. 用 Codex 或 Claude Code 打开这个目录，说 **“开始今天的单词复习”**（英文
    “Start my daily vocabulary review.” 也可以）。第一次使用时 AI 会自动建好词库，
    之后每天说一句话就能开始复习。
+
+> 方式一用的是云端智能体（如网页版）时，学习记录保存在云端环境里，换环境后可能找不到。
+> 想长期坚持，请用方式二，或者让 AI 把仓库克隆到你自己的电脑上。
 
 ## 中文简介
 
@@ -156,7 +182,24 @@ glosses with matched dictionary senses, and rebuilding keeps every review.
 
 ## Start studying with Codex or Claude Code
 
-Open this checkout in Codex or Claude Code and say **“Start my daily vocabulary review.”**
+**Option 1: paste a prompt (no terminal needed).** Open an agent that can run commands,
+such as Codex or Claude Code (desktop app or claude.ai/code). A plain chatbot cannot run
+the tool. Paste:
+
+```text
+Help me use this vocabulary agent: https://github.com/functioner/agentic_vocabulary_builder
+1. Clone the repository to my computer, or open it if it is already cloned.
+2. Read AGENTS.md in the repository and prepare the word list and pronunciations as it describes.
+3. Start my daily vocabulary review, one word at a time. My timezone is America/New_York.
+```
+
+Replace the timezone with yours. Later, start a new conversation with: “Open the agentic_vocabulary_builder folder I
+cloned and continue my daily vocabulary review.” A cloud agent may not keep your study
+history between environments.
+
+**Option 2 (recommended): clone it yourself.** Your study history then stays on your own
+computer or server. Clone the repository, open the folder in Codex or Claude Code, and
+say **“Start my daily vocabulary review.”**
 Both agents follow the same [repository instructions](AGENTS.md), so they study the same way.
 Chinese works too: say “开始今天的单词复习” and the session runs in Chinese.
 [Example conversation · 对话示例](#对话示例)
