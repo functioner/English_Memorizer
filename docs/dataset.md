@@ -287,5 +287,6 @@ generate a labeled synthetic WAV for a missing recording. WAV files are created
 only on request and default to the ignored `local/pronunciation-audio/`
 directory. The synthesizer speaks the word as written and can choose a different
 reading for homographs. [eSpeak NG voices](https://github.com/espeak-ng/espeak-ng/blob/master/docs/languages.md)
+Install it with `brew install espeak-ng` on macOS or `sudo apt install espeak-ng` on Ubuntu.
 
 `./memo audit` also counts words with incomplete or unmatched meaning coverage and pending thesaurus review. Use it after every curation batch. A successful fetch alone establishes availability for review. Full GRE coverage requires checking the meaning of every source row.
