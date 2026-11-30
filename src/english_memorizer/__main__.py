@@ -25,6 +25,13 @@ def at_least(minimum):
     return convert
 
 
+def seconds(value):
+    number = float(value)
+    if not number >= 0:
+        raise argparse.ArgumentTypeError("expected a number of seconds >= 0")
+    return number
+
+
 def parser():
     cli = argparse.ArgumentParser(prog="memo", description=__doc__)
     cli.add_argument("--data", type=Path, default=Path(os.environ.get("MEMO_DATA", DATA)))
@@ -57,6 +64,8 @@ def parser():
     scope.add_argument("--form", help="fetch an explicitly reviewed variant with its own spelling")
     cmd.add_argument("--query", help="alternate provider spelling for a single --word or --form")
     cmd.add_argument("--refresh", action="store_true", help="request already cached entries again")
+    cmd.add_argument("--delay", type=seconds, default=1.0, metavar="SECONDS",
+                     help="pause between requests (default 1.0)")
 
     cmd = commands.add_parser("candidates", help="inspect GRE evidence and dictionary sense IDs")
     cmd.add_argument("words", nargs="*", metavar="WORD")
@@ -162,11 +171,11 @@ def enrichment(args):
                                           selected if args.word or args.form else None)
                 try:
                     return providers.fetch(db, args.provider, selected, args.limit, daily,
-                                           args.query, args.refresh or args.query is not None)
+                                           args.query, args.refresh or args.query is not None, args.delay)
                 finally:
                     providers.backup_mw(db, args.data)
             return providers.fetch(db, args.provider, selected, args.limit, daily,
-                                   args.query, args.refresh or args.query is not None)
+                                   args.query, args.refresh or args.query is not None, args.delay)
         if args.command == "candidates":
             if args.pending and args.words:
                 raise ValueError("Choose either explicit words or --pending")

@@ -117,7 +117,7 @@ def save_response(db, provider, word, lookup, body):
         db.execute("INSERT OR REPLACE INTO response VALUES (?, ?, ?, ?)", (provider, word, lookup, dump(body)))
 
 
-def fetch(db, provider, words, limit, daily_limit, query=None, refresh=False):
+def fetch(db, provider, words, limit, daily_limit, query=None, refresh=False, delay=0.0):
     if query is not None and len(words) != 1:
         raise ValueError("--query requires exactly one lookup")
     if provider in MW_PROVIDERS and db.execute(
@@ -136,6 +136,8 @@ def fetch(db, provider, words, limit, daily_limit, query=None, refresh=False):
         if settings is None:
             settings = request_settings(provider)
         base, params, auth = settings
+        if delay and report["attempted"]:
+            time.sleep(delay)
         if not reserve(db, provider, daily_limit):
             report["quota_reached"] = True
             break
