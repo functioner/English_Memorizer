@@ -6,8 +6,8 @@ import sys
 sys.path.insert(0, "src")
 from english_memorizer.schedule import next_review, WEIGHTS, DAY
 
-W, H = 720, 380
-L, R_, T, B = 64, 24, 64, 56
+W, H = 720, 500
+L, R_, T, B = 64, 24, 140, 60
 X0, X1, Y0, Y1 = 0, 90, 0.5, 1.0
 w20 = WEIGHTS[20]
 factor = 0.9 ** (-1 / w20) - 1
@@ -65,9 +65,10 @@ svg = f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{
   }}
 </style>
 <rect class="bg" width="{W}" height="{H}" rx="8"/>
-<text class="head" x="{L}" y="26">Each review flattens the forgetting curve · 每次复习都让遗忘曲线更平缓</text>
-<line class="main" x1="{L}" x2="{L+22}" y1="46" y2="46"/><text class="tick" x="{L+28}" y="50">Reviewed when recall nears 90% · 按时复习</text>
-<line class="base" x1="{L+330}" x2="{L+352}" y1="46" y2="46"/><text class="tick" x="{L+358}" y="50">Never reviewed · 不复习</text>
+<text class="head" x="{L}" y="30">Each review flattens the forgetting curve</text>
+<text class="head" x="{L}" y="54">每次复习都让遗忘曲线更平缓</text>
+<line class="main" x1="{L}" x2="{L+22}" y1="80" y2="80"/><text class="tick" x="{L+30}" y="84">Reviewed when recall nears 90% · 按时复习</text>
+<line class="base" x1="{L}" x2="{L+22}" y1="102" y2="102"/><text class="tick" x="{L+30}" y="106">Never reviewed · 不复习</text>
 {"".join(grid)}
 <line class="target" x1="{L}" x2="{W-R_}" y1="{y(0.9):.1f}" y2="{y(0.9):.1f}"/>
 <text class="tick" x="{W-R_}" y="{y(0.9)-6:.1f}" text-anchor="end">90% target · 目标回忆率</text>
