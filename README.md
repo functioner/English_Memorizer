@@ -76,10 +76,40 @@ The built-in `/usr/bin/python3` (3.9) and Homebrew's `python3` both work. To cho
 ## Reviews and comments
 
 The memorizer uses `yes`, `no`, and `unsure` ratings. Due words come first, and the
-daily limit defaults to 10 new words. A pending prompt survives disconnects. The
+daily limit defaults to 10 new words. Say “Actually I didn't know ‹word›” or run
+`./memo amend WORD RATING` to correct a rating after the reveal. A pending prompt survives disconnects. The
 study guide explains how Codex runs sessions and how to use the terminal interface.
 [Study workflow](docs/study.md)
 
 You can ask Codex to add a comment, consolidate past comments, or export the latest
 comments back to the JSON dataset. Review state and comment revision history live in
 the local SQLite database.
+Comments are personal memory aids that appear at later reveals. A wrong or incomplete
+card is fixed through curation instead. Exported comments go to the public dataset
+files. [Feedback loop](docs/study.md#feedback-loop)
+
+### Scheduling and the forgetting curve
+
+The schedule follows the idea behind Ebbinghaus’s forgetting curve: recall fades
+with time, and each successful review makes it fade more slowly. It uses the
+[FSRS-6 model](https://github.com/open-spaced-repetition/awesome-fsrs/wiki/The-Algorithm#fsrs-6),
+which tracks a stability and a difficulty for each word. Predicted recall after
+*t* days is `R(t) = (1 + c·t/S)^(−w₂₀)`, where *S* is the stability. This power-law
+curve fits review data better than Ebbinghaus’s original exponential.
+
+- A `yes` schedules the next review for when predicted recall falls to 90%.
+- Successful reviews raise stability, and a late review raises it more.
+- A `no` cuts stability and brings the word back in 10 minutes. `unsure` brings it
+  back within 24 hours.
+
+Starting from a new word, the intervals look like this:
+
+| Answers | Gaps between reviews |
+| --- | --- |
+| `yes` every time | 2 days, 11, 46, 163, 497, then about 1,350 days |
+| `no`, then `yes` | 10 minutes, 1 day, 2, 6, 18, 45 days |
+| `unsure`, then `yes` | 1 day, 5, 17, 50, 133 days |
+
+The model uses FSRS’s published default weights and a fixed 90% recall target. It
+does not tune the weights to your own history.
+[Review behavior](docs/study.md#review-behavior) · [Scheduler](src/english_memorizer/schedule.py)

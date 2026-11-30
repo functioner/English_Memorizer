@@ -135,6 +135,41 @@ with its own history.
 
 ## Comments and audit trail
 
+### Feedback loop
+
+Study feedback takes one of two paths.
+
+| Feedback | Example | Where it goes | Effect |
+| --- | --- | --- | --- |
+| Personal memory aid | “I confuse *riffle* with *rifle*.” | A comment in the study database | Shown at later reveals. Scheduling is unchanged. |
+| Dataset problem | “The meaning of *riffle* looks incomplete.” | A curation or headword decision | Fixes the card for every checkout after a rebuild. |
+
+1. **Comment.** During study, say what you want to remember. The agent reads the
+   word's comment and its history, then appends or consolidates it with `note-add`
+   or `note-set`. Every revision keeps its author, reason, time, and text.
+2. **Review.** The comment appears with the word's answer in chat and as
+   “Your comment” in `./memo study`. Merged spellings carry their comments onto
+   the shared card.
+3. **Export (optional).** `./memo export-notes` writes changed comments into the
+   `comments` field of `data/English/words/<letter>.json`. Corrected spellings
+   outside the original lists go to `data/English/headword-comments.json`. After a
+   commit and pull, other checkouts load them on rebuild. When the database and the
+   JSON both changed a comment, export and rebuild stop with a conflict.
+4. **Dataset fixes.** A wrong or incomplete reveal is recorded as a curation
+   decision or headword decision, not as a comment. Ask during study, and the agent
+   reviews it in the next curation pass. The fix reaches study after a rebuild.
+   [Curate meanings](dataset.md#curate-meanings-and-relationships) ·
+   [Review spellings](dataset.md#review-spellings-before-or-during-enrichment)
+
+> [!WARNING]
+> `data/English/words/` is tracked in the public repository. Exported comments
+> become public when pushed. Keep personal comments in the local database and back
+> it up, or export only comments you are willing to publish.
+
+Planned and not yet implemented: export comments to the private
+`data/English/merriam-webster/` submodule instead, so they are versioned without
+being published.
+
 ```sh
 ./memo notes abandon
 ./memo note-add abandon --reason 'Study observation' --text 'I confuse the verb and noun.'
