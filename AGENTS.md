@@ -25,8 +25,15 @@ GIT_COMMITTER_NAME=Codex GIT_COMMITTER_EMAIL=codex@openai.com \
 git commit -m "Describe the change" -m "Co-authored-by: Codex <codex@openai.com>"
 ```
 
-Claude is a contributor to this repository, and GitHub lists only commit authors
-as contributors. When Claude makes a commit, use `Claude <noreply@anthropic.com>`
+GitHub's [Insights → Contributors graph](https://docs.github.com/en/repositories/viewing-activity-and-data-for-your-repository/viewing-a-projects-contributors)
+uses primary authors on the default branch and matches them by author email.
+The `Co-authored-by` trailer gives Codex credit on a joint commit's page.
+For Codex-led work intended to count toward the Contributors graph, use
+`Codex <codex@openai.com>` as both author and committer. Credit the learner
+with `Co-authored-by: functioner <18595686+functioner@users.noreply.github.com>`
+when they contributed to the change.
+
+When Claude makes a commit, use `Claude <noreply@anthropic.com>`
 as both author and committer, and credit the learner with
 `Co-authored-by: functioner <18595686+functioner@users.noreply.github.com>`.
 Keep any session link the Claude client adds.
