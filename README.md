@@ -39,8 +39,81 @@ English Memorizer 是一个 GRE 背单词工具。在 Codex 或 Claude Code 的�
   让 AI 记成笔记；通过 Claude Code Remote Control 还能在手机上学。
 - **轻量、私有**：只需 Python 3.9+ 标准库，学习记录保存在你自己的机器上。
 
-**开始使用**：用 Codex 或 Claude Code 打开本仓库，说 **“Start my daily vocabulary
-review.”**（用中文说“开始今天的单词复习”也可以）。只用终端的话：
+### 对话示例
+
+下面是在沙盒数据库里真实跑出来的一段学习对话（单词、释义、音标和复习时间都来自工具的
+实际输出，时间按北京时间显示）。你只需要像跟老师聊天一样回答：
+
+> **🧑 你**：开始今天的单词复习
+>
+> **🤖 AI**：好的，今天最多学 10 个新词。第 1 个：
+> 你还记得 **project** 的意思吗？（记得 / 忘了 / 模糊）
+>
+> **🧑 你**：记得
+>
+> **🤖 AI**：已记录「记得」，2 天后复习。
+> **project**（GRE 词表释义）：**v. 预测，预计**；v. 投掷
+> 英 /pɹəˈd͡ʒɛkt/ · 美 /pɹəˈd͡ʒɛkt/ · 🔊 有真人发音
+> GRE 常考的是“预测”，例如 *project next year's sales*。
+>
+> 第 2 个：你还记得 **delicacy** 的意思吗？
+>
+> **🧑 你**：忘了
+>
+> **🤖 AI**：**delicacy**（GRE 词表释义）：n.（外貌、结构等）精致；柔软，细嫩；优雅
+> 英 /ˈdɛlɪkəsi/ · 美 /ˈdɛɫəkəsi/ · 🔊 有真人发音
+> 10 分钟后会再考你一次。
+>
+> **🧑 你**：对了，刚才的 project 我其实只知道“项目”，不知道“预测”这个意思
+>
+> **🤖 AI**：明白，已把 project 改成「忘了」，它会在 20:06 和 delicacy 一起回来。
+> 第 3 个：你还记得 **carpentry** 的意思吗？
+>
+> **🧑 你**：是木匠吗？
+>
+> **🤖 AI**：很接近！先给自己打个分：记得、忘了，还是模糊？
+>
+> **🧑 你**：模糊吧
+>
+> **🤖 AI**：**carpentry**（GRE 词表释义）：n. 木工工作
+> 英 /ˈkɑː.pɪn.tri/ · 美 /ˈkɑɹpəntɹi/。“木匠”是 *carpenter*。明天复习。
+>
+> **🧑 你**：帮我记一下：carpentry 是木工活，carpenter 才是木匠
+>
+> **🤖 AI**：已记在 carpentry 的笔记里，下次揭晓答案时会提醒你。
+> 第 4 个：你还记得 **incense** 的意思吗？
+>
+> **🧑 你**：记得，是“激怒”
+>
+> **🤖 AI**：没错！GRE 考的正是 **vt. 激怒**（= enrage, infuriate），名词“香”反而是
+> 常见义，典型的熟词僻义。2 天后复习。
+>
+> **🧑 你**：今天学得怎么样？
+>
+> **🤖 AI**：今天学了 4 个新词：记得 1 个，模糊 1 个，忘了 2 个。project 和 delicacy
+> 将在 20:06 回来，趁热再过一遍效果最好。
+>
+> **🧑 你**：先暂停
+>
+> **🤖 AI**：好的，进度已保存。下次说“继续复习”就能接着来。
+
+<details>
+<summary>幕后：AI 实际执行的命令</summary>
+
+AI 在后台调用 `./memo` 的 JSON 命令，令牌（token）不会展示给你。
+
+```sh
+./memo --tz Asia/Shanghai next --new-limit 10   # 出题：只返回单词和令牌
+./memo answer TOKEN yes                          # 记录评分，返回释义、音标和复习时间
+./memo amend project no --reason "..."           # 更正之前的评分并重新排期
+./memo note-add carpentry --reason "..." --stdin # 记笔记
+./memo stats                                     # 今天的学习统计
+```
+
+</details>
+
+**开始使用**：用 Codex 或 Claude Code 打开本仓库，说 **“开始今天的单词复习”**（英文
+“Start my daily vocabulary review.” 也可以）。只用终端的话：
 
 ```sh
 ./memo seed
@@ -54,6 +127,8 @@ review.”**（用中文说“开始今天的单词复习”也可以）。只�
 
 Open this checkout in Codex or Claude Code and say **“Start my daily vocabulary review.”**
 Both agents follow the same [repository instructions](AGENTS.md), so they study the same way.
+Chinese works too: say “开始今天的单词复习” and the session runs in Chinese.
+[Example conversation · 对话示例](#对话示例)
 The agent handles setup, asks one word at a time, and records your replies. Say **“Pause,”**
 **“How did I do today?”** or **“Remember that I confuse this word with …”** as needed.
 For a remote study database, give the agent your SSH host alias and checkout path once

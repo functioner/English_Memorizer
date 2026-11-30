@@ -1,9 +1,9 @@
 # Daily vocabulary review with Codex or Claude Code
 
-> **中文说明**：用 Codex 或 Claude Code 打开本仓库，说 “Start my daily vocabulary
-> review.” 即可开始。AI 每次只问一个词，你回答 yes（记得）、no（忘了）或 unsure
-> （模糊），它再揭晓释义和发音，并安排下次复习。说 “Pause” 暂停，“Show me” 直接看
-> 答案，“Actually I didn't know ‹word›” 更正评分。学习记录只保存在学习主机的 SQLite
+> **中文说明**：用 Codex 或 Claude Code 打开本仓库，说“开始今天的单词复习”即可开始，
+> AI 会全程用中文和你对话。它每次只问一个词，你回答记得、忘了或模糊，它再揭晓释义和
+> 发音，并安排下次复习。说“暂停”暂停，“给我看答案”直接看答案，“其实我不认识 ‹单词›”
+> 更正评分，“今天学得怎么样”查看进度。学习记录只保存在学习主机的 SQLite
 > 数据库里，也可以通过 Claude Code Remote Control 在手机上学。下文是英文详细说明。
 
 Open this repository in Codex or Claude Code. Both agents follow
@@ -18,6 +18,9 @@ The agent runs the memorizer and shows one word without an answer. Reply **yes**
 the next word. Say **“Pause”** to stop, **“Show me”** to reveal without scoring, or
 **“Review only due words today”** to skip new words. Say **“Actually I didn't know ‹word›”** (or that you did) to
 correct an earlier rating. You can ask to add or consolidate comments in the same chat.
+Chinese works too: say **“开始今天的单词复习”** and reply 记得, 忘了, or 模糊, and the
+agent runs the session in Chinese. `./memo study` also accepts 记得, 忘了, 模糊, and
+更正 ‹rating›.
 The database retains your reviews and any unanswered prompt.
 
 If no study database is ready, the agent builds it from the curated dataset or the

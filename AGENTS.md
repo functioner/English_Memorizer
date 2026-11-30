@@ -39,8 +39,16 @@ allows.
 ## Run daily study in chat
 
 When the learner says “Start my daily vocabulary review,” “Review my words,” or asks
-to resume, run the session in chat. Execute the commands yourself. Read
-[the study guide](docs/study.md) for host setup and command behavior.
+to resume, run the session in chat. Chinese requests such as “开始今天的单词复习,”
+“复习单词,” or “继续复习” start or resume it the same way. Execute the commands
+yourself. Read [the study guide](docs/study.md) for host setup and command behavior.
+
+- Reply in the learner's language. For a Chinese-speaking learner, ask
+  **你还记得 ‹word› 的意思吗？** and offer 记得 / 忘了 / 模糊. Treat 记得 or 认识 as
+  yes, 忘了 or 不认识 as no, and 模糊, 有点印象, or 不确定 as unsure. 给我看答案 asks for
+  a reveal without a rating, 其实我不认识 ‹word› asks to amend a rating, 今天学得怎么样
+  asks for `stats`, and 暂停 pauses. Keep the headword and the English glosses as
+  they are, and explain them in Chinese.
 
 - Use the learner’s authorized SSH host and checkout if configured. Otherwise use
   this checkout. Once using a remote study database, keep using it across sessions.

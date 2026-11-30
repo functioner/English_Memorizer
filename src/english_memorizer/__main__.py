@@ -214,6 +214,11 @@ def enrichment(args):
         return {"words_written": providers.save_pronunciations(db, args.data, [*selected, *sorted(variants)])}
 
 
+# Chinese replies accepted by the terminal study loop.
+SPOKEN = {"记得": "yes", "认识": "yes", "忘了": "no", "不认识": "no", "模糊": "unsure", "不确定": "unsure",
+          "退出": "quit", "暂停": "quit", "更正": "amend"}
+
+
 def study(db, args):
     last = None
     for _ in range(args.limit):
@@ -224,8 +229,9 @@ def study(db, args):
         hint = f"/amend RATING for {last}" if last else ""
         try:
             while True:
-                rating = input(f"Do you remember {card['word']}? [yes/no/unsure{hint}/quit] ").strip().casefold()
-                parts = rating.split()
+                rating = input(f"Do you remember {card['word']}? [yes/no/unsure{hint}/quit · 记得/忘了/模糊] ").strip().casefold()
+                parts = [SPOKEN.get(part, part) for part in rating.split()]
+                rating = " ".join(parts)
                 if last and len(parts) == 2 and parts[0] == "amend" and parts[1] in RATINGS:
                     try:
                         fixed = store.amend(db, last, parts[1], "Corrected in the terminal study session")
