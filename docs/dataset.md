@@ -349,7 +349,10 @@ export MEMO_DATA=~/memorizer-data/ielts MEMO_DB=~/memorizer-data/ielts/study.sql
 
 Rebuild after editing the list. Reviews and comments carry over for words that stay.
 Headword review (`headwords scan`) works the same way. Merriam-Webster enrichment is
-optional and needs your own API key and a `merriam-webster/` folder inside the data root.
+optional. Put your API keys in `merriam-webster/keys.json` inside the custom data
+root. Explicit credential overrides still apply. If you share a key across
+data roots, account for usage across all of them since each root has its own
+quota ledger.
 Keep a personal list out of this public repository.
 
 ## Add a source to the GRE dataset

@@ -15,16 +15,16 @@ CREDENTIALS = {
 MIGRATE = "Run `./memo mw-migrate` to make the existing data readable."
 
 
-def config_path():
+def config_path(data=None):
     if os.environ.get("MEMO_MW_KEYS"):
         return Path(os.environ["MEMO_MW_KEYS"]).expanduser()
-    return DEFAULT_CONFIG
+    return DEFAULT_CONFIG if data is None else directory(data) / DEFAULT_CONFIG.name
 
 
-def api_keys(providers, path=None):
+def api_keys(providers, path=None, *, data=None):
     """Read just the keys needed for this request or legacy migration."""
     explicit = path is not None
-    path = Path(path).expanduser() if explicit else config_path()
+    path = Path(path).expanduser() if explicit else config_path(data)
     values = {provider: None if explicit else os.environ.get(CREDENTIALS[provider][1])
               for provider in providers}
     if not all(values.values()):

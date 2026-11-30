@@ -86,9 +86,9 @@ def backup_mw(db, data):
     return {"responses_written": deleted, "shards_written": len(groups)}
 
 
-def request_settings(provider):
+def request_settings(provider, data=None):
     if provider in MW_PROVIDERS:
-        key_value = mw.api_keys((provider,))[provider]
+        key_value = mw.api_keys((provider,), data=data)[provider]
         base = f"https://www.dictionaryapi.com/api/v3/references/{provider}/json/"
         return base, {"key": key_value}, {}
     if not all(os.environ.get(name) for name in ("OXFORD_APP_ID", "OXFORD_APP_KEY")):
@@ -117,7 +117,7 @@ def save_response(db, provider, word, lookup, body):
         db.execute("INSERT OR REPLACE INTO response VALUES (?, ?, ?, ?)", (provider, word, lookup, dump(body)))
 
 
-def fetch(db, provider, words, limit, daily_limit, query=None, refresh=False, delay=0.0):
+def fetch(db, provider, words, limit, daily_limit, query=None, refresh=False, delay=0.0, *, data=None):
     if query is not None and len(words) != 1:
         raise ValueError("--query requires exactly one lookup")
     if provider in MW_PROVIDERS and db.execute(
@@ -134,7 +134,7 @@ def fetch(db, provider, words, limit, daily_limit, query=None, refresh=False, de
         if report["attempted"] >= limit:
             break
         if settings is None:
-            settings = request_settings(provider)
+            settings = request_settings(provider, data)
         base, params, auth = settings
         if delay and report["attempted"]:
             time.sleep(delay)

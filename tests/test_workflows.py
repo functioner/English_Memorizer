@@ -4,7 +4,7 @@ import json
 import sqlite3
 import tempfile
 import unittest
-from contextlib import closing
+from contextlib import closing, redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
 from urllib.error import HTTPError
@@ -65,7 +65,7 @@ class Workflows(unittest.TestCase):
         body = [mw_entry(self.word, ["reduce in intensity"])]
         args = parser().parse_args(["--data", str(self.data), "fetch", "collegiate"])
 
-        def interrupted(db, provider, *args):
+        def interrupted(db, provider, *args, **kwargs):
             providers.save_response(db, provider, self.word, self.word, body)
             providers.save_response(db, provider, "allay", "allay", ["alloy"])
             raise ValueError("simulated batch error")
@@ -85,6 +85,31 @@ class Workflows(unittest.TestCase):
                 self.assertEqual(providers.fetch(new_cache, "collegiate", [self.word], 1, 1)["attempted"], 0)
                 settings.assert_not_called()
             self.assertEqual(providers.cached_misses(new_cache, {}, None, False)[0]["suggestions"], ["alloy"])
+
+    def test_custom_fetch_uses_its_own_credentials(self):
+        default = self.data / "default" / "keys.json"
+        dataset.write_shard(default, {"dictionary_key": "default-test-key"})
+        custom = mw.directory(self.data) / "keys.json"
+        args = parser().parse_args(["--data", str(self.data), "fetch", "collegiate", "--limit", "1"])
+        overrides = {"MEMO_MW_KEYS": "", "MW_DICTIONARY_KEY": ""}
+        with patch.dict("os.environ", overrides), patch.object(mw, "DEFAULT_CONFIG", default), patch.object(
+            providers, "urlopen"
+        ) as request:
+            with self.assertRaisesRegex(ValueError, "Set MW_DICTIONARY_KEY"):
+                execute(args)
+            request.assert_not_called()
+
+            dataset.write_shard(custom, {"dictionary_key": "custom-test-key"})
+            request.return_value.__enter__.return_value.read.return_value = "[]"
+            self.assertEqual(execute(args)["attempted"], 1)
+            self.assertIn("key=custom-test-key", request.call_args.args[0].full_url)
+
+    def test_fetch_delay_rejects_nonfinite_values(self):
+        for value in ("inf", "1e999", "nan", "-1"):
+            with self.subTest(value=value), redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+                parser().parse_args(["fetch", "collegiate", "--delay", value])
+        self.assertEqual(parser().parse_args(["fetch", "collegiate", "--delay", "0"]).delay, 0)
+        self.assertEqual(parser().parse_args(["fetch", "collegiate", "--delay", "0.5"]).delay, 0.5)
 
     def test_mw_backup_retries_without_clearing_quota_or_oxford_cache(self):
         with closing(providers.connect_cache(self.data / "cache.sqlite3")) as cache:
@@ -200,6 +225,21 @@ class Workflows(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "Comment conflict"):
                 store.build(db, self.data, fallback=True)
             self.assertEqual(store.lookup(db, word)["comments"], "DB edit.")
+
+    def test_terminal_slash_amend_preserves_the_current_prompt(self):
+        path = self.data / "study.sqlite3"
+        with closing(store.connect(path)) as db:
+            store.build(db, self.data, fallback=True)
+        args = parser().parse_args(["--data", str(self.data), "--db", str(path), "study"])
+        with patch("builtins.input", side_effect=["yes", "/amend no", "quit"]) as prompt, redirect_stdout(io.StringIO()):
+            execute(args)
+        self.assertIn("/amend RATING", prompt.call_args_list[1].args[0])
+        self.assertEqual(prompt.call_args_list[1], prompt.call_args_list[2])
+        with closing(store.connect(path)) as db:
+            review = db.execute("SELECT word, rating FROM review").fetchone()
+            pending = db.execute("SELECT word FROM pending").fetchone()
+            self.assertEqual(review["rating"], "no")
+            self.assertNotEqual(review["word"], pending["word"])
 
     def test_amend_replays_history_with_the_corrected_rating(self):
         now = 1700000000

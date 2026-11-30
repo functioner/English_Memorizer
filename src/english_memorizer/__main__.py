@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import math
 import os
 import sqlite3
 import sys
@@ -27,8 +28,8 @@ def at_least(minimum):
 
 def seconds(value):
     number = float(value)
-    if not number >= 0:
-        raise argparse.ArgumentTypeError("expected a number of seconds >= 0")
+    if not math.isfinite(number) or number < 0:
+        raise argparse.ArgumentTypeError("expected a finite number of seconds >= 0")
     return number
 
 
@@ -175,7 +176,8 @@ def enrichment(args):
                                           selected if args.word or args.form else None)
                 try:
                     return providers.fetch(db, args.provider, selected, args.limit, daily,
-                                           args.query, args.refresh or args.query is not None, args.delay)
+                                           args.query, args.refresh or args.query is not None, args.delay,
+                                           data=args.data)
                 finally:
                     providers.backup_mw(db, args.data)
             return providers.fetch(db, args.provider, selected, args.limit, daily,
@@ -226,13 +228,13 @@ def study(db, args):
         if not card:
             print("No more reviews or new words are available now.")
             break
-        hint = f"/amend RATING for {last}" if last else ""
+        hint = f" · /amend RATING for {last}" if last else ""
         try:
             while True:
-                rating = input(f"Do you remember {card['word']}? [yes/no/unsure{hint}/quit · 记得/忘了/模糊] ").strip().casefold()
+                rating = input(f"Do you remember {card['word']}? [yes/no/unsure/quit · 记得/忘了/模糊{hint}] ").strip().casefold()
                 parts = [SPOKEN.get(part, part) for part in rating.split()]
                 rating = " ".join(parts)
-                if last and len(parts) == 2 and parts[0] == "amend" and parts[1] in RATINGS:
+                if last and len(parts) == 2 and parts[0] in ("amend", "/amend") and parts[1] in RATINGS:
                     try:
                         fixed = store.amend(db, last, parts[1], "Corrected in the terminal study session")
                         print(f"  {fixed['word']}: {fixed['previous_rating']} -> {fixed['rating']}, "
