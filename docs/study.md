@@ -42,6 +42,9 @@ database is `state/vocab.sqlite3` within the checkout. For a custom location use
 the same `VOCAB_DB` and `VOCAB_TZ` across sessions. `--db` and `--data` can also be
 placed before the subcommand. The private submodule carries a backup of the
 provider keys.
+
+If you upgrade from `./memo`, rename any exported `MEMO_DB`, `MEMO_DATA`,
+`MEMO_TZ`, and `MEMO_MW_KEYS` settings to their `VOCAB_*` counterparts.
 Initialize the private Merriam-Webster submodule on the study host if you use
 curated entries. Keep `data/English/local/` on that host or transfer it privately.
 [Private asset setup](dataset.md#private-merriam-webster-storage)

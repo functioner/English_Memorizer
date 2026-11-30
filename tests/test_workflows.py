@@ -12,7 +12,7 @@ from zipfile import ZipFile
 
 from vocab_builder import anki, dataset, headwords, legacy_mw, merriam_webster as mw
 from vocab_builder import pronunciation, providers, store
-from vocab_builder.__main__ import checked_words, execute, parser
+from vocab_builder.__main__ import checked_words, execute, main, parser
 
 # Fixtures created by the previous EMMW1 writer with the test keys below.
 LEGACY_SHARD = base64.b64decode(
@@ -586,10 +586,27 @@ class MerriamWebsterStorage(unittest.TestCase):
                     mw.api_keys(("thesaurus",), path)
 
     def test_settings_come_from_vocab_environment_variables(self):
-        with patch.dict("os.environ", {"VOCAB_TZ": "Europe/Berlin", "MEMO_TZ": "Asia/Shanghai"}):
-            self.assertEqual(parser().parse_args(["stats"]).tz, "Europe/Berlin")
-        with patch.dict("os.environ", {"VOCAB_TZ": "", "MEMO_TZ": "Asia/Shanghai"}):
-            self.assertEqual(parser().parse_args(["stats"]).tz, "UTC")
+        legacy = {f"MEMO_{name}": "legacy-value" for name in ("DB", "DATA", "TZ", "MW_KEYS")}
+        with patch.dict("os.environ", legacy, clear=True), patch("sys.argv", ["vocab", "stats"]), patch(
+            "vocab_builder.__main__.execute"
+        ) as run:
+            with redirect_stderr(io.StringIO()) as stderr, self.assertRaises(SystemExit):
+                main()
+            for name in legacy:
+                self.assertIn(f"{name} → {name.replace('MEMO_', 'VOCAB_')}", stderr.getvalue())
+            self.assertNotIn("legacy-value", stderr.getvalue())
+            run.assert_not_called()
+
+            with patch.dict("os.environ", {
+                "VOCAB_DB": "new.sqlite3", "VOCAB_DATA": "/new/data",
+                "VOCAB_TZ": "Europe/Berlin", "VOCAB_MW_KEYS": "new-keys.json",
+            }), redirect_stdout(io.StringIO()):
+                run.return_value = {}
+                main()
+            args = run.call_args.args[0]
+            self.assertEqual(args.db, Path("new.sqlite3"))
+            self.assertEqual(args.data, Path("/new/data"))
+            self.assertEqual(args.tz, "Europe/Berlin")
 
     def test_keys_come_from_the_private_asset_repository(self):
         self.assertEqual(mw.DEFAULT_CONFIG, mw.directory(dataset.DATA) / "keys.json")

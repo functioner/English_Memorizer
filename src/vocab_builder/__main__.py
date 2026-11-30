@@ -367,7 +367,15 @@ def execute(args):
 
 
 def main():
-    args = parser().parse_args()
+    cli = parser()
+    args = cli.parse_args()
+    renamed = [
+        f"MEMO_{name} → VOCAB_{name}"
+        for name in ("DB", "DATA", "TZ", "MW_KEYS")
+        if os.environ.get(f"MEMO_{name}") and not setting(name)
+    ]
+    if renamed:
+        cli.error("Rename or unset legacy environment variables: " + ", ".join(renamed))
     try:
         result = execute(args)
         if args.command != "study":
