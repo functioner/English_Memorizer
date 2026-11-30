@@ -4,7 +4,7 @@ import json
 import os
 from pathlib import Path
 
-from .dataset import DATA, ROOT, atomic_text, shard_paths, shards
+from .dataset import DATA, atomic_text, load, merge_shards, shard_paths
 
 # The API keys are tracked in the private asset repository (the submodule).
 DEFAULT_CONFIG = DATA / "merriam-webster" / "keys.json"
@@ -68,7 +68,8 @@ def legacy_paths(data):
 def curated(data):
     if any(legacy_paths(data)):
         raise ValueError(f"Legacy Merriam-Webster shards are present. {MIGRATE}")
-    return shards(directory(data))
+    paths = shard_paths(directory(data), ".json")
+    return merge_shards((path, load(path)) for path in paths if path.name != "keys.json")
 
 
 def write_curated(path, records):

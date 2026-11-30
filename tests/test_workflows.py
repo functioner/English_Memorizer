@@ -520,6 +520,14 @@ class MerriamWebsterStorage(unittest.TestCase):
             with patch.dict("os.environ", {"MW_DICTIONARY_KEY": "env-d"}):
                 self.assertEqual(mw.api_keys(("collegiate",)), {"collegiate": "env-d"})
 
+    def test_curated_shards_skip_credentials_file(self):
+        asset = mw.directory(self.data)
+        asset.mkdir()
+        (asset / "keys.json").write_text('{"dictionary_key": "test-key"}')
+        records = {"abate": {"senses": []}}
+        mw.write_curated(asset / "a.json", records)
+        self.assertEqual(mw.curated(self.data), records)
+
     def test_migrate_legacy_cache_and_shard_and_rebuild_in_place(self):
         data = self.data
         data_path = mw.directory(data) / "a.enc"
