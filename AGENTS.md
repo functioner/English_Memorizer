@@ -48,7 +48,7 @@ yourself. Read [the study guide](docs/study.md) for host setup and command behav
   **你还记得 ‹word› 的意思吗？** and offer 记得 / 忘了 / 模糊. Treat 记得 or 认识 as
   yes, 忘了 or 不认识 as no, and 模糊, 有点印象, or 不确定 as unsure. 给我看答案 asks for
   a reveal without a rating, 其实我不认识 ‹word› asks to amend a rating, 今天学得怎么样
-  asks for `stats`, and 暂停 pauses. Keep the headword and the English glosses as
+  asks for `stats`, 读给我听 or 我要听美音 asks for `audio`, and 暂停 pauses. Keep the headword and the English glosses as
   they are, and explain them in Chinese.
 
 - Use the learner’s authorized SSH host and checkout if configured. Otherwise use
@@ -60,8 +60,9 @@ yourself. Read [the study guide](docs/study.md) for host setup and command behav
   yourself. Check for existing study content with `stats` and use `build` for
   curated entries. If no entries are studyable yet, use `build --source-fallback`
   with the pinned GRE source evidence. Run `seed` yourself if that evidence is
-  missing. If `next` reports that a rebuild is needed, rebuild the same database
-  and resume. Use the existing GRE fallback when that was the study source.
+  missing. If the pronunciation shards are missing, run `pronunciations` before the
+  build. It uses open data and no dictionary quota. If `next` reports that a
+  rebuild is needed, rebuild the same database and resume. Use the existing GRE fallback when that was the study source.
   If an upgrade requires migrating legacy Merriam-Webster data, migrate it on
   the study host before rebuilding.
   Keep credentials on that host and out of chat. Enrollment in study never starts

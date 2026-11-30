@@ -1,11 +1,14 @@
-# English Memorizer
+# English Memorizer · 背单词智能体
 
 用 AI 对话背 GRE 单词：一次问一个词，你答记得 / 忘了 / 模糊，它揭晓释义和发音，并按遗忘曲线安排复习。
+
+英音、美音分开标注：约 85% 的词带 IPA 音标，一半以上有来自 Wikimedia Commons 的真人发音，说“读给我听”就会给你发音链接。
 
 不考 GRE 也能用：托福、雅思、考研或你自己的生词本，交给 AI 就能换成你的词库。评错了随时更正，
 笔记和纠错都会被记住，让卡片越用越好。→ [打造你自己的词库](#打造你自己的词库)
 
-Learn GRE vocabulary, or any word list you bring, by chatting with an AI agent.
+Learn GRE vocabulary, or any word list you bring, by chatting with an AI agent, with
+British and American IPA and human recordings.
 [English overview](#overview) · [Make it yours](#make-it-yours)
 
 ## 对话示例
@@ -106,6 +109,10 @@ English Memorizer 是一个 GRE 背单词工具。在 Codex 或 Claude Code 的�
   的义项按 GRE 考点逐条对齐后再替换进来，学习进度不受影响。
 - **复习科学**：基于艾宾浩斯遗忘曲线思想的 FSRS-6 模型，在回忆率降到约 90% 时安排
   复习。熟词越隔越久，生词反复巩固。[看图](#scheduling-and-the-forgetting-curve)
+- **听得到的发音**：英式、美式音标分开标注（分别覆盖约 86% 和 84% 的词），6,000 多个词
+  有来自 Wikimedia Commons 的真人录音。揭晓答案时一起给出，也可以说“读给我听”“我要听美音”来获取录音链接。
+  没有真人录音的词，安装 eSpeak NG 后可以生成合成发音，并会标明是合成的。全部来自
+  Wiktionary 和 ipa-dict 的开放数据，不消耗词典配额。
 - **像跟老师对话**：评错了可以说“其实我不认识这个词”来更正；易混词、记忆技巧可以
   让 AI 记成笔记；通过 Claude Code Remote Control 还能在手机上学。
 - **轻量、私有**：只需 Python 3.9+ 标准库，学习记录保存在你自己的机器上。
