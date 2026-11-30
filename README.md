@@ -2,13 +2,16 @@
 
 用 AI 对话背 GRE 单词：一次问一个词，你答记得 / 忘了 / 模糊，它揭晓释义和发音，并按遗忘曲线安排复习。
 
+释义对接**韦氏词典（Merriam-Webster）官方 API**：《韦氏大学词典》的义项、例句和同反义词，按 GRE 考点逐条对齐（持续对齐中）。韦氏数据不随仓库公开，自己构建需要申请 API 密钥并遵守韦氏的使用条款，[见说明](#中文简介)。
+
 英音、美音分开标注：约 85% 的词带 IPA 音标，一半以上有来自 Wikimedia Commons 的真人发音，说“读给我听”就会给你发音链接。
 
 不考 GRE 也能用：托福、雅思、考研或你自己的生词本，交给 AI 就能换成你的词库。评错了随时更正，
 笔记和纠错都会被记住，让卡片越用越好。→ [打造你自己的词库](#打造你自己的词库)
 
 Learn GRE vocabulary, or any word list you bring, by chatting with an AI agent, with
-British and American IPA and human recordings.
+meanings from the official Merriam-Webster dictionary API (bring your own API key),
+British and American IPA, and human recordings.
 [English overview](#overview) · [Make it yours](#make-it-yours)
 
 ## 对话示例
@@ -105,8 +108,15 @@ Agentic Vocabulary Builder 是一个 GRE 背单词智能体。在 Codex 或 Clau
 
 - **词表全**：合并再要你命3000、张红岩《GRE 词以类记》、佛脚词表、Magoosh、
   Barron’s 等 7 个来源，共 12,070 个词头，每个词都保留原始出处。
-- **释义准**：第一天就能用词表自带的中英文释义开始学；韦氏词典（Merriam-Webster）
-  的义项按 GRE 考点逐条对齐后再替换进来，学习进度不受影响。
+- **权威释义**：通过韦氏词典（Merriam-Webster）官方 API 获取《韦氏大学词典》和
+  《韦氏同义词词典》的义项、例句和同反义词，再按 GRE 考点逐条对齐，只保留真正要考的
+  意思。对齐完成之前先用词表自带的中英文释义，第一天就能开始学，学习进度不受影响。
+  > ⚠️ 韦氏数据受其 API 使用条款约束，不随本仓库公开。想自己构建，需要到
+  > [dictionaryapi.com](https://dictionaryapi.com/) 申请自己的免费非商业 API 密钥，并**阅读、
+  > 遵守[韦氏 API 使用条款](https://dictionaryapi.com/info/terms-of-service)**：仅限非商业用途；
+  > 每个词典每天最多 1,000 次查询；自动批量查询需事先获得韦氏的书面许可；数据的存储和使用
+  > 权限请向韦氏确认；不要公开分享 API 密钥或下载的数据。
+  > [详细步骤](docs/dataset.md#daily-dictionary-batches)
 - **复习科学**：基于艾宾浩斯遗忘曲线思想的 FSRS-6 模型，在回忆率降到约 90% 时安排
   复习。熟词越隔越久，生词反复巩固。[看图](#scheduling-and-the-forgetting-curve)
 - **听得到的发音**：英式、美式音标分开标注（分别覆盖约 86% 和 84% 的词），6,000 多个词
@@ -176,6 +186,23 @@ Words whose only sources are spelling lists become studyable after dictionary cu
 reviews and comments. Set `MEMO_TZ=America/Los_Angeles` for Pacific daily counts.
 
 ## Dataset and enrichment
+
+Meanings come from the official [Merriam-Webster API](https://dictionaryapi.com/): the
+Collegiate Dictionary and Collegiate Thesaurus supply definitions, usage examples,
+synonyms, and antonyms. Each word's senses are matched one by one to the meanings the
+GRE lists teach, so a card shows what the exam tests and leaves out unrelated senses.
+Until a word is matched, study uses the GRE lists' own Chinese and English glosses.
+Matching is in progress and proceeds in daily batches.
+
+> [!NOTE]
+> The Merriam-Webster data is kept in a private repository under the API terms and is
+> not part of this repository. To build it yourself, register at
+> [dictionaryapi.com](https://dictionaryapi.com/) for your own non-commercial keys, and
+> read and follow the [API terms](https://dictionaryapi.com/info/terms-of-service):
+> non-commercial use only, at most 1,000 queries per reference per day, written approval
+> from Merriam-Webster before automated queries, storage and use rights confirmed with
+> the provider, and no public sharing of your keys or downloaded data.
+> [Daily dictionary batches](docs/dataset.md#daily-dictionary-batches)
 
 Ask the agent to **“Review questionable headwords before enrichment”** to check spelling variants and cached dictionary misses. It compares the source glosses and records evidence-backed corrections, consolidations, or exclusions. [Headword workflow](docs/dataset.md#review-spellings-before-or-during-enrichment)
 

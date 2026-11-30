@@ -6,6 +6,11 @@
 > 配额限制抓取约 1,000 个词条，再把义项与 GRE 释义逐条对齐，重建数据库后学习卡片随之
 > 更新，学习进度不受影响。韦氏数据和 API 密钥存放在私有子模块中，不公开。
 >
+> ⚠️ 想自己抓取韦氏数据，需要到 [dictionaryapi.com](https://dictionaryapi.com/) 申请自己的
+> API 密钥，并遵守[韦氏 API 使用条款](https://dictionaryapi.com/info/terms-of-service)：仅限
+> 非商业用途，遵守每日配额，自动批量查询需事先获得书面许可，存储和使用权限请向韦氏确认，
+> 不要公开分享密钥或数据。见 [Daily dictionary batches](#daily-dictionary-batches)。
+>
 > 不考 GRE？把你自己的词表（托福、雅思、考研……）交给 AI，它会生成独立的词库和学习数据库，
 > 见 [Use your own word list](#use-your-own-word-list)。想给 GRE 词库加新的公开词表，见
 > [Add a source to the GRE dataset](#add-a-source-to-the-gre-dataset)。下文是英文详细说明。
