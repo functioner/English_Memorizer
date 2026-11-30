@@ -44,9 +44,11 @@ assets on this machine, use a GitHub SSH identity with access and run:
 git submodule update --init -- data/English/merriam-webster
 ```
 
-You can study with the original GRE glosses without access to the submodule.
-See the dataset guide for migrating an older local folder and saving batches
-to the private repository. [Merriam-Webster storage](docs/dataset.md#private-merriam-webster-storage)
+Run `./memo build` after updating the submodule, or use your usual
+`./memo build --source-fallback` to include GRE source glosses. The fallback
+also works without submodule access. Back up new batches by pushing the private
+asset commit first, then committing and pushing the new submodule pin here.
+[Backup commands](docs/dataset.md#back-up-an-enrichment-batch) · [Older-cache migration](docs/dataset.md#migrate-older-merriam-webster-data)
 
 Set `MW_DICTIONARY_KEY` or `MW_THESAURUS_KEY` for the reference you fetch,
 or enter your keys in an ignored copy of

@@ -110,7 +110,11 @@ canonical card.
 
 Merriam-Webster requires written approval for automated queries. Confirm the applicable storage and use rights for the collection workflow with the provider. Its published non-commercial quota is 1,000 queries per reference work per day, with up to two reference works. This tool uses the Collegiate Dictionary and Collegiate Thesaurus. [Merriam-Webster API terms](https://dictionaryapi.com/info/terms-of-service)
 
-With the applicable permissions, copy `config/merriam-webster.example.json` to `config/merriam-webster.json` (ignored by Git) and enter the key for each reference you plan to fetch. The environment variables `MW_DICTIONARY_KEY` and `MW_THESAURUS_KEY` take precedence over the file. Then run batches manually.
+Set up the [private asset checkout](#private-merriam-webster-storage) before
+fetching. With the applicable permissions, copy `config/merriam-webster.example.json`
+to `config/merriam-webster.json` (ignored by Git) and enter the key for each
+reference you plan to fetch. The environment variables `MW_DICTIONARY_KEY` and
+`MW_THESAURUS_KEY` take precedence over the file. Run batches manually.
 
 ```sh
 ./memo fetch collegiate --limit 200
@@ -142,21 +146,62 @@ by word. `./memo candidates WORD` reads archived results without spending
 quota. `./memo build` with your usual options loads curated data into the study
 database. Credentials, request history, and study state stay on the study host.
 
-Enrich from one checkout so batches and the quota ledger stay together. Run
-`git -C data/English/merriam-webster switch main` and
-`git -C data/English/merriam-webster pull --ff-only` before collecting a new
-batch. When ready to back it up, review, commit, and push the changed JSON
-from inside the private submodule. Finish backing up staged results before
-switching versions. Then stage `data/English/merriam-webster` in the main
-repository and commit the updated pointer so other checkouts can get that revision.
+### Back up an enrichment batch
+
+Enrich from one checkout so batches and the quota ledger stay together. From
+the English Memorizer root, switch the asset checkout from the pinned commit to
+its `main` branch before a new batch. If you have an interrupted batch or
+uncommitted asset changes, finish backing them up before switching versions.
+
+```sh
+asset=data/English/merriam-webster
+git -C "$asset" switch main
+git -C "$asset" pull --ff-only origin main
+```
+
+After fetching or curating, flush any pending responses and check which files
+changed. `mw-backup` writes the JSON files on disk. The private push is what
+backs them up on GitHub.
+
+```sh
+./memo mw-backup
+git -C "$asset" status --short
+```
+
+Stage only the changed asset shards. The paths below are examples for a batch
+that changed both an `a` curation shard and an `a` dictionary response shard.
+Use the actual paths from `git status`, including any new shards.
+
+```sh
+git -C "$asset" add -- a.json responses/collegiate/a.json
+git -C "$asset" diff --cached --stat
+git -C "$asset" commit -m "Back up Merriam-Webster enrichment batch"
+git -C "$asset" push origin main
+```
+
+After the private push succeeds, publish the new pin from the main checkout.
+The staged diff here should show the submodule commit changing.
+
+```sh
+git add -- "$asset"
+git diff --cached --submodule=short -- "$asset"
+git commit -m "Update Merriam-Webster asset revision"
+git push origin main
+```
+
+On a study host, pull the updated main checkout, run
+`git submodule update --init -- data/English/merriam-webster`, and rebuild the
+same study database with your usual options. [Moving to a new study host](study.md#move-to-a-new-study-host)
 
 ### Migrate older Merriam-Webster data
 
 If an older checkout has an ignored `data/English/merriam-webster/` directory,
-move it to `data/English/local/merriam-webster-old/` before initializing the
-submodule. Copy its lettered `.json` and `.enc` files into the new checkout.
+move it to `data/English/local/merriam-webster-old/` before upgrading to the
+submodule checkout. Initialize the submodule, then copy the old folder’s
+lettered `.json` and `.enc` files into it.
 If a JSON shard already exists there, merge its word entries with the older
-copy and review any conflicts before saving.
+copy and review any conflicts before saving. Keep the old folder until you
+verify the migrated assets and push them to the private repository.
 
 Run `./memo mw-backup` to move readable Merriam-Webster responses from the old
 SQLite cache into the submodule. If you have encrypted records or old JSON
