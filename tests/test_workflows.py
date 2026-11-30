@@ -201,6 +201,41 @@ class Workflows(unittest.TestCase):
                 store.build(db, self.data, fallback=True)
             self.assertEqual(store.lookup(db, word)["comments"], "DB edit.")
 
+    def test_amend_replays_history_with_the_corrected_rating(self):
+        now = 1700000000
+        day = 86400
+        with closing(store.connect(self.data / "study.sqlite3")) as db:
+            store.build(db, self.data, fallback=True)
+            with self.assertRaisesRegex(ValueError, "no recorded rating"):
+                store.amend(db, "abate", "no", now=now)
+            first = store.prompt(db, 2, "UTC", now)
+            store.answer(db, first["token"], "unsure", now)
+            word = first["word"]
+            second = store.prompt(db, 2, "UTC", now + 2 * day)
+            self.assertEqual(second["word"], word)
+            store.answer(db, second["token"], "yes", now + 2 * day)
+            with self.assertRaisesRegex(ValueError, "already yes"):
+                store.amend(db, word, "yes", now=now + 2 * day)
+
+            amended = store.amend(db, word, "no", "Thought I knew it", now=now + 2 * day + 60)
+            self.assertEqual((amended["previous_rating"], amended["rating"]), ("yes", "no"))
+            # Same schedule as if "no" had been the answer at the time.
+            from english_memorizer.schedule import next_review
+            expected = next_review(next_review(None, "unsure", now) | {"reviewed": now}, "no", now + 2 * day)
+            progress = db.execute("SELECT * FROM progress WHERE word = ?", (word,)).fetchone()
+            self.assertEqual(progress["due"], expected["due"])
+            self.assertAlmostEqual(progress["stability"], expected["stability"])
+            ratings = [r[0] for r in db.execute("SELECT rating FROM review WHERE word = ? ORDER BY reviewed", (word,))]
+            self.assertEqual(ratings, ["unsure", "no"])
+            log = db.execute("SELECT previous, rating, reason FROM review_amendment").fetchall()
+            self.assertEqual([tuple(row) for row in log], [("yes", "no", "Thought I knew it")])
+            self.assertEqual(store.stats(db, "UTC", now + 2 * day + 60)["ratings_today"], {"no": 1})
+            # Amending back restores the original schedule exactly.
+            store.amend(db, word, "yes", now=now + 2 * day + 120)
+            original = next_review(next_review(None, "unsure", now) | {"reviewed": now}, "yes", now + 2 * day)
+            self.assertEqual(db.execute("SELECT due FROM progress WHERE word = ?", (word,)).fetchone()[0],
+                             original["due"])
+
     def test_phrasal_lookup_excludes_unrelated_parent_senses(self):
         response = mw_entry("run", ["move swiftly"])
         response["meta"]["stems"].append("run out")

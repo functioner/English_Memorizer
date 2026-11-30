@@ -36,6 +36,10 @@ CREATE TABLE IF NOT EXISTS review (
     reviewed INTEGER NOT NULL, due INTEGER NOT NULL, is_new INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS review_day ON review(reviewed);
+CREATE TABLE IF NOT EXISTS review_amendment (
+    token TEXT NOT NULL, word TEXT NOT NULL, previous TEXT NOT NULL, rating TEXT NOT NULL,
+    amended INTEGER NOT NULL, reason TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS pending (
     slot INTEGER PRIMARY KEY CHECK (slot = 1), token TEXT NOT NULL, word TEXT NOT NULL
 );
@@ -456,3 +460,31 @@ def answer(db, token, rating, now=None):
                        (token, word, rating, now, due, previous is None))
             db.execute("DELETE FROM pending")
         return {"word": word, "rating": rating, "due_at": iso(due), "entry": lookup(db, word)}
+
+
+def amend(db, word, rating, reason="", now=None):
+    """Change the latest rating for a word and replay its reviews to reschedule it."""
+    now = int(time.time()) if now is None else now
+    word = resolve_word(db, word)
+    with db:
+        db.execute("BEGIN IMMEDIATE")
+        reviews = db.execute("SELECT rowid, * FROM review WHERE word = ? ORDER BY reviewed, rowid",
+                             (word,)).fetchall()
+        if not reviews:
+            raise ValueError(f"{word!r} has no recorded rating to amend")
+        latest = reviews[-1]
+        if latest["rating"] == rating:
+            raise ValueError(f"The latest rating for {word!r} is already {rating}")
+        db.execute("UPDATE review SET rating = ? WHERE token = ?", (rating, latest["token"]))
+        db.execute("INSERT INTO review_amendment VALUES (?, ?, ?, ?, ?, ?)",
+                   (latest["token"], word, latest["rating"], rating, now, reason))
+        previous = None
+        for row in reviews:
+            answer_rating = rating if row["token"] == latest["token"] else row["rating"]
+            schedule = next_review(previous, answer_rating, row["reviewed"])
+            db.execute("UPDATE review SET due = ? WHERE token = ?", (schedule["due"], row["token"]))
+            previous = {"reviewed": row["reviewed"], **schedule}
+        db.execute("INSERT OR REPLACE INTO progress VALUES (?, ?, ?, ?, ?)",
+                   (word, previous["reviewed"], previous["due"], previous["stability"], previous["difficulty"]))
+    return {"word": word, "previous_rating": latest["rating"], "rating": rating,
+            "due_at": iso(previous["due"]), "entry": lookup(db, word)}

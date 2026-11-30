@@ -9,7 +9,8 @@ Codex reads [the repository instructions](../AGENTS.md), runs the memorizer, and
 shows one word without an answer. Reply **yes**, **no**, or **unsure**. After each
 rating, Codex reveals the study entry and asks the next word. Say **“Pause”** to
 stop, **“Show me”** to reveal without scoring, or **“Review only due words today”**
-to skip new words. You can ask to add or consolidate comments in the same chat.
+to skip new words. Say **“Actually I didn't know ‹word›”** (or that you did) to
+correct an earlier rating. You can ask to add or consolidate comments in the same chat.
 The database retains your reviews and any unanswered prompt.
 
 If no study database is ready, Codex builds it from the curated dataset or the
@@ -115,6 +116,14 @@ The study workflow follows the three-way recall and due-review model exposed by 
 | `yes` | Recalled the relevant meaning | At the FSRS interval, rounded to at least one day |
 | `no` | Forgot the meaning | In 10 minutes |
 | `unsure` | Recall was partial or fuzzy | Within 24 hours |
+
+To correct a rating after the reveal, run `./memo amend WORD RATING` or ask in chat.
+It changes the word's latest rating and replays the word's reviews through FSRS, so
+stability, difficulty, and the next due time match what that rating would have
+produced at the time. A correction from `yes` to `no` usually makes the word due
+right away. The `review_amendment` table records each correction with the previous
+rating, time, and reason. In `./memo study`, type `amend no` (or `yes`, `unsure`)
+at the next prompt to correct the card you just answered.
 
 Due reviews come first, oldest first. Within the daily new-word limit, each new
 prompt draws randomly from all studyable words you haven't reviewed yet. After

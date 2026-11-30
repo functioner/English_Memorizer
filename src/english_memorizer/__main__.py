@@ -114,6 +114,10 @@ def parser():
     cmd = commands.add_parser("answer", help="record recall and reveal the word entry")
     cmd.add_argument("token")
     cmd.add_argument("rating", choices=RATINGS)
+    cmd = commands.add_parser("amend", help="correct the latest rating for a word and reschedule it")
+    cmd.add_argument("word")
+    cmd.add_argument("rating", choices=RATINGS)
+    cmd.add_argument("--reason", default="", help="why the rating changed")
     commands.add_parser("stats", help="show today's study activity and next due time")
 
     for name, help_text in (("note-add", "append a comment"), ("note-set", "replace or consolidate a comment")):
@@ -211,14 +215,25 @@ def enrichment(args):
 
 
 def study(db, args):
+    last = None
     for _ in range(args.limit):
         card = store.prompt(db, args.new_limit, args.tz)
         if not card:
             print("No more reviews or new words are available now.")
             break
+        hint = f"/amend RATING for {last}" if last else ""
         try:
             while True:
-                rating = input(f"Do you remember {card['word']}? [yes/no/unsure/quit] ").strip().casefold()
+                rating = input(f"Do you remember {card['word']}? [yes/no/unsure{hint}/quit] ").strip().casefold()
+                parts = rating.split()
+                if last and len(parts) == 2 and parts[0] == "amend" and parts[1] in RATINGS:
+                    try:
+                        fixed = store.amend(db, last, parts[1], "Corrected in the terminal study session")
+                        print(f"  {fixed['word']}: {fixed['previous_rating']} -> {fixed['rating']}, "
+                              f"next review {fixed['due_at']}")
+                    except ValueError as exc:
+                        print(f"  {exc}")
+                    continue
                 if rating in RATINGS or rating == "quit":
                     break
         except (EOFError, KeyboardInterrupt):
@@ -227,6 +242,7 @@ def study(db, args):
         if rating == "quit":
             break
         result = store.answer(db, card["token"], rating)
+        last = result["word"]
         entry = result["entry"]
         for sense in entry["meanings"]:
             print(f"  {sense['part_of_speech']}: {sense['definition']}")
@@ -303,7 +319,7 @@ def execute(args):
         if store.headwords_changed(db, args.data):
             raise ValueError("Vocabulary sources or headword decisions changed. Rebuild the same study database "
                              "to apply them and keep progress.")
-        if command in ("next", "answer", "study", "show", "links", "audio"):
+        if command in ("next", "answer", "amend", "study", "show", "links", "audio"):
             if db.execute("PRAGMA user_version").fetchone()[0] < store.STUDY_VERSION:
                 raise ValueError("Build the SQLite database with this version before studying or looking up words. "
                                  "Rebuild the same database to keep review history and comments.")
@@ -321,6 +337,8 @@ def execute(args):
             return {"prompt": None, "reason": reason, "stats": stats}
         if command == "answer":
             return store.answer(db, args.token, args.rating)
+        if command == "amend":
+            return store.amend(db, key(args.word), args.rating, args.reason)
         if command == "study":
             return study(db, args)
         if command == "export-notes":

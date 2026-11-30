@@ -67,6 +67,13 @@ to resume, run the session in chat. Execute the commands yourself. Read
   the learner asks to pause, asks to study one word at a time, or sets a session
   limit that has been reached. Use the same `next --new-limit` throughout a session.
   Never expose the token, command output, or internal file paths during normal study.
+- If the learner says an earlier rating was wrong (for example “Actually I didn't
+  know riffle” or “I did know that one”), run `amend WORD RATING --reason TEXT` for
+  the word they name, or the word just reviewed when the reference is clear.
+  `amend` changes that word's latest rating and reschedules it. Confirm the
+  corrected rating and when the word returns. Keep the current prompt pending and
+  answer it separately. Ask which rating they mean if it is unclear, and never
+  amend without a clear request.
 - When the learner stops or `next` returns no prompt, summarize today's activity from
   `stats`. Distinguish the daily new-word cap, a queue with no reviews due, and
   missing study content. Give the next due time in the learner’s timezone when known.
