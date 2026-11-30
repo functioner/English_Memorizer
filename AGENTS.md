@@ -61,7 +61,9 @@ to resume, run the session in chat. Execute the commands yourself. Read
 - Call `answer TOKEN RATING` with the matching token. After success, briefly reveal
   the relevant senses and, when helpful, one usage example. Label original-list
   glosses as GRE source material. Include available IPA and labeled audio links
-  when useful or requested. Then fetch and ask the next card in the same reply unless
+  when useful or requested. Use `audio WORD --dialect en-gb` or `en-us` when the
+  learner requests a recording. Prefer human recordings and label eSpeak audio as
+  synthetic. Then fetch and ask the next card in the same reply unless
   the learner asks to pause, asks to study one word at a time, or sets a session
   limit that has been reached. Use the same `next --new-limit` throughout a session.
   Never expose the token, command output, or internal file paths during normal study.

@@ -45,7 +45,7 @@ and SHA-256 digests. The [GRE-CN license](../data/English/GRE-CN-LICENSE.txt) is
 references. The original glosses and examples and the provider records stay
 local. The Anki package is read during `seed` and is not saved. The curated Merriam-Webster entries
 are stored as readable JSON in `data/English/merriam-webster/`, which Git ignores. The private
-Oxford IPA and audio links are stored in `data/English/local/pronunciations/`.
+IPA and audio links are stored in `data/English/local/pronunciations/`.
 
 ### Rebuild from local inputs
 
@@ -95,7 +95,7 @@ New provider batches target the canonical keys. `candidates` shows all merged
 source rows, previous decisions, and available cached variant senses. Existing
 reviewed entries carry forward for rows the canonical decision has yet to cover.
 To collect a valid alternate spelling separately, use `fetch PROVIDER --form WORD`.
-Oxford variants collected this way are labeled with their spelling on the same card.
+Pronunciations from an alternate spelling are labeled on the same card.
 Rebuild the same study database after changes. Use `./memo build --source-fallback`
 if you study the original GRE glosses. Lookups by either spelling open the same card.
 Merged forms share reviews and comments, and the most recent review controls their
@@ -179,16 +179,47 @@ The dataset retains one object per selected meaning with its original source ref
 
 ## British and American pronunciation
 
-Oxford Languages supplies International Phonetic Alphabet (IPA) transcriptions and links to human recordings via the Words endpoint. Its offline storage requires an Enterprise license. With the appropriate license, set `OXFORD_APP_ID` and `OXFORD_APP_KEY` and use the allowed batch and account limits. [Oxford Dictionaries API FAQ](https://developer.oxforddictionaries.com/faq)
+The default import uses Wiktionary’s IPA and Wikimedia Commons recordings. It fills
+British and American IPA gaps with the corresponding `ipa-dict` wordlists.
+The import retains links to Wiktionary entries, Commons file pages, and the pinned
+`ipa-dict` revision. Commons file pages carry the individual recording licenses.
+[Wiktextract pronunciation format](https://github.com/tatuylonen/wiktextract#pronunciation)
+· [Commons reuse terms](https://commons.wikimedia.org/wiki/Commons:Reusing_content_outside_Wikimedia)
+· [IPA wordlist credits and licenses](https://github.com/open-dict-data/ipa-dict#credits)
 
 ```sh
-./memo fetch en-gb --limit 100 --daily-limit 100
-./memo fetch en-us --limit 100 --daily-limit 100
 ./memo pronunciations
-./memo build
-./memo audit
+./memo build --source-fallback
+./memo audit --sample 3
 ```
 
-`en-gb` means British English and `en-us` means American English. Every returned IPA variant is stored with its dialect and any audio URL the provider supplies. The audit counts missing UK or US IPA and transcriptions without audio. Dictionary coverage, dialect variants and recordings depend on what the provider returns for a given word. The Oxford limit in the example is per dialect within this tool. Use smaller limits if needed for your combined Oxford account quota. A sandbox account has restricted headword coverage.
+The default command downloads a pinned pronunciation index derived from Kaikki
+and the two IPA wordlists. The index is about 29 MB and contains links to human
+recordings. The importer keeps IPA and audio separate when their dialects differ
+or the match is unclear. The audit reports UK and US IPA and human audio coverage
+independently. [Wiktionary pronunciation index](https://huggingface.co/datasets/Reza2kn/wiktionary-ipa-audio-en)
+
+Only pronunciations for the study vocabulary are saved, as letter-keyed JSON
+shards under the Git-ignored `data/English/local/pronunciations/` directory.
+Audio plays from Commons links. The repository does not store the download
+files or the recordings.
+
+Use `./memo pronunciations --full-wiktionary` to stream the larger Kaikki dump
+for additional pronunciations and recordings. The compressed download is roughly
+3 GB. Use `--wiktionary-file PATH` for a local JSONL or JSONL.gz copy. The
+`--ipa-dict-only` option uses the two IPA wordlists and keeps previously imported
+Wiktionary records. Use `--ipa-dict-dir PATH` to read local `en_UK.txt` and
+`en_US.txt` inputs. [Kaikki downloads](https://kaikki.org/dictionary/rawdata.html)
+
+Existing licensed Oxford responses are still usable via
+`./memo pronunciations --from-oxford-cache`. That command preserves the open data.
+
+To request a recording, use `./memo audio WORD --dialect en-gb` or
+`--dialect en-us` after rebuilding. The command returns human recording links
+when available. With the optional `espeak-ng` executable installed, it can
+generate a labeled synthetic WAV for a missing recording. WAV files are created
+only on request and default to the ignored `local/pronunciation-audio/`
+directory. The synthesizer speaks the word as written and can choose a different
+reading for homographs. [eSpeak NG voices](https://github.com/espeak-ng/espeak-ng/blob/master/docs/languages.md)
 
 `./memo audit` also counts words with incomplete or unmatched meaning coverage and pending thesaurus review. Use it after every curation batch. A successful fetch alone establishes availability for review. Full GRE coverage requires checking the meaning of every source row.

@@ -32,7 +32,7 @@ Ask Codex to **“Review questionable headwords before enrichment”** to check 
 
 `data/English/words/` contains 26 UTF-8 JSON files with normalized headwords as object keys. Each word occupies one line, so edits and Git diffs stay localized. `data/English/sources.json` records the source revision, counts and checksums. The [data guide](docs/dataset.md) covers source repairs, provider permissions, daily collection, and sense-by-sense curation. Run `./memo audit` to see which meanings, thesaurus links, or pronunciation records still need attention.
 
-The SQLite database, raw provider responses, GRE glosses, curated Merriam-Webster entries, and Oxford pronunciation records (IPA and audio URLs) stay local and out of Git. The current checkout includes the headword union and the enrichment code. Merriam-Webster and Oxford data are populated by running the licensed workflows with your own credentials.
+The SQLite database, raw provider responses, GRE glosses, curated Merriam-Webster entries, and pronunciation records stay local and out of Git. The pronunciation importer uses Wiktionary, Wikimedia Commons audio links, and `ipa-dict`. Merriam-Webster supplies curated meanings and thesaurus entries. [Pronunciation setup](docs/dataset.md#british-and-american-pronunciation)
 
 ### Merriam-Webster keys and local data
 

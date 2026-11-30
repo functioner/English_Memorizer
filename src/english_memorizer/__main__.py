@@ -9,7 +9,7 @@ from contextlib import closing, nullcontext
 from pathlib import Path
 from zoneinfo import ZoneInfoNotFoundError
 
-from . import headwords, merriam_webster, providers, store
+from . import headwords, merriam_webster, pronunciation, providers, store
 from .dataset import DATA, ROOT, key, load, seed, shards, write_lock
 from .schedule import RATINGS
 
@@ -65,7 +65,18 @@ def parser():
 
     cmd = commands.add_parser("curate", help="apply word-keyed JSON sense decisions")
     cmd.add_argument("file", type=Path)
-    commands.add_parser("pronunciations", help="write IPA and audio URLs from cached Oxford data")
+    cmd = commands.add_parser("pronunciations", help="import Wiktionary pronunciations with ipa-dict fallback")
+    source = cmd.add_mutually_exclusive_group()
+    source.add_argument("--wiktionary-file", type=Path, help="read a Wiktextract JSONL or JSONL gzip dump")
+    source.add_argument("--full-wiktionary", action="store_true", help="stream the full Kaikki dump")
+    source.add_argument("--ipa-dict-only", action="store_true", help="fetch only the two IPA wordlists")
+    source.add_argument("--from-oxford-cache", action="store_true", help="reuse existing licensed Oxford responses")
+    cmd.add_argument("--ipa-dict-dir", type=Path, help="read en_UK.txt and en_US.txt from this directory")
+
+    cmd = commands.add_parser("audio", help="get a human recording link or generate synthetic audio")
+    cmd.add_argument("word")
+    cmd.add_argument("--dialect", choices=pronunciation.IPA_FILES, default="en-gb")
+    cmd.add_argument("--output", type=Path, help="write synthesized WAV audio here")
 
     cmd = commands.add_parser("mw-migrate", help="convert legacy Merriam-Webster data to readable JSON")
     cmd.add_argument("--from-keys", type=Path, metavar="FILE", help="key file used for legacy encrypted data")
@@ -200,7 +211,9 @@ def study(db, args):
                 print(f"    {source['example']}")
         for item in entry["pronunciations"]:
             spelling = f" ({item['spelling']})" if item.get("spelling") else ""
-            print(f"  {item['dialect']}{spelling} /{item['ipa']}/ {item['audio_url'] or ''}")
+            ipa = f" /{item['ipa']}/" if item.get("ipa") else ""
+            url = f" {item['audio_url']}" if item.get("audio_url") else ""
+            print(f"  {item['dialect']}{spelling}{ipa}{url}")
         if entry["comments"]:
             print(f"  Your comment: {entry['comments']}")
         print(f"  Next review {result['due_at']}\n")
@@ -229,7 +242,18 @@ def execute(args):
         with write_lock(args.data), closing(
                 providers.connect_cache(args.data / "local" / "responses.sqlite3")) as db:
             return legacy_mw.migrate(db, args.data, args.from_keys)
-    if command in ("fetch", "candidates", "curate", "pronunciations"):
+    if command == "pronunciations":
+        if args.from_oxford_cache:
+            if args.ipa_dict_dir:
+                raise ValueError("--ipa-dict-dir applies to the open pronunciation import")
+            return enrichment(args)
+        with write_lock(args.data):
+            words, _ = headwords.catalog(args.data)
+            return pronunciation.import_open(
+                args.data, words, wiktionary_file=args.wiktionary_file, ipa_dir=args.ipa_dict_dir,
+                ipa_only=args.ipa_dict_only, full=args.full_wiktionary,
+            )
+    if command in ("fetch", "candidates", "curate"):
         return enrichment(args)
     if command != "build" and not args.db.is_file():
         raise ValueError("Build the SQLite database first.")
@@ -245,7 +269,7 @@ def execute(args):
         if store.headwords_changed(db, args.data):
             raise ValueError("Vocabulary sources or headword decisions changed. Rebuild the same study database "
                              "to apply them and keep progress.")
-        if command in ("next", "answer", "study", "show", "links"):
+        if command in ("next", "answer", "study", "show", "links", "audio"):
             if db.execute("PRAGMA user_version").fetchone()[0] < store.STUDY_VERSION:
                 raise ValueError("Build the SQLite database with this version before studying or looking up words. "
                                  "Rebuild the same database to keep review history and comments.")
@@ -269,6 +293,8 @@ def execute(args):
             with write_lock(args.data):
                 return store.export_notes(db, args.data)
         word = key(args.word)
+        if command == "audio":
+            return pronunciation.audio(args.data, store.lookup(db, word), args.dialect, args.output)
         if command == "show":
             return store.lookup(db, word)
         if command == "links":

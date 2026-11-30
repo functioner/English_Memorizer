@@ -135,7 +135,7 @@ def snapshot(data, fallback=False, catalog=None, curated=None):
 def audit(data, limit):
     results = {name: {"words": 0, "sample": []} for name in (
         "pending_meanings", "unmatched_meanings", "thesaurus_pending", "missing_british_ipa",
-        "missing_american_ipa", "ipa_without_audio",
+        "missing_american_ipa", "missing_british_audio", "missing_american_audio", "ipa_without_audio",
     )}
     count = 0
     curated = mw.curated(data)
@@ -146,9 +146,11 @@ def audit(data, limit):
             "pending_meanings": record["pending_source_rows"],
             "unmatched_meanings": record.get("unmatched"),
             "thesaurus_pending": not record.get("thesaurus_reviewed"),
-            "missing_british_ipa": not any(p["dialect"] == "en-gb" for p in prons),
-            "missing_american_ipa": not any(p["dialect"] == "en-us" for p in prons),
-            "ipa_without_audio": [p for p in prons if not p["audio_url"]],
+            "missing_british_ipa": not any(p["dialect"] == "en-gb" and p.get("ipa") for p in prons),
+            "missing_american_ipa": not any(p["dialect"] == "en-us" and p.get("ipa") for p in prons),
+            "missing_british_audio": not any(p["dialect"] == "en-gb" and p.get("audio_url") for p in prons),
+            "missing_american_audio": not any(p["dialect"] == "en-us" and p.get("audio_url") for p in prons),
+            "ipa_without_audio": [p for p in prons if p.get("ipa") and not p.get("audio_url")],
         }
         for name, detail in problems.items():
             if detail:

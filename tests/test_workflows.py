@@ -10,7 +10,8 @@ from unittest.mock import patch
 from urllib.error import HTTPError
 from zipfile import ZipFile
 
-from english_memorizer import anki, dataset, headwords, legacy_mw, merriam_webster as mw, providers, store
+from english_memorizer import anki, dataset, headwords, legacy_mw, merriam_webster as mw
+from english_memorizer import pronunciation, providers, store
 from english_memorizer.__main__ import checked_words
 
 # Fixtures created by the previous EMMW1 writer with the test keys below.
@@ -311,6 +312,75 @@ class Workflows(unittest.TestCase):
                 })
                 store.build(db, self.data)
                 self.assertEqual(store.lookup(db, "abate")["meanings"], [])
+
+
+class PronunciationImport(unittest.TestCase):
+    def test_compact_index_separates_recordings_with_different_accents(self):
+        location = "https://upload.wikimedia.org/wikipedia/commons/transcoded/a/ab/En-us-abate.oga/"
+        item = {"word": "abate", "lang_code": "en", "ipa": "əˈbeɪt", "ipa_tags": ["UK", "US"],
+                "audio_tags": ["US"], "audio_url": location + "En-us-abate.oga.mp3",
+                "ipa_audio_pairing": "entry-level-dialect-tag-match"}
+        recorded, british = pronunciation.read_index([json.dumps(item)], {"abate"})["abate"]
+        self.assertEqual((recorded["dialect"], recorded["ipa"]), ("en-us", "əˈbeɪt"))
+        self.assertTrue(recorded["audio_source_url"].endswith("/File:En-us-abate.oga"))
+        self.assertEqual((british["dialect"], british["audio_url"]), ("en-gb", None))
+        item["ipa_tags"] = ["UK"]
+        recorded, british = pronunciation.read_index([json.dumps(item)], {"abate"})["abate"]
+        self.assertIsNone(recorded["ipa"])
+        self.assertEqual(british["ipa"], "əˈbeɪt")
+
+    def test_wiktionary_audio_and_ipa_fallbacks_round_trip(self):
+        url = "https://upload.wikimedia.org/wikipedia/commons/0/0a/sample.ogg"
+        word = {"spellings": ["record"], "sources": {"gre3000": [1]}, "meanings": [],
+                "pronunciations": [], "relations": [], "comments": ""}
+        sounds = [
+            {"tags": ["UK"], "ipa": "/ˈɹɛkɔːd/"},
+            {"tags": ["UK"], "audio": "En-uk-record.ogg", "ogg_url": url},
+            {"tags": ["US"], "ipa": "/ˈɹɛkɚd/"},
+            {"tags": ["US"], "ipa": "/ɹɪˈkɔɹd/"},
+            {"tags": ["US"], "audio": "En-us-record.ogg", "ogg_url": url.replace("sample", "other")},
+        ]
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory)
+            dataset.write_shard(path / "words" / "r.json", {"record": word})
+            dataset.write_shard(path / "words" / "a.json", {"alone": {**word, "spellings": ["alone"]}})
+            raw = path / "wikt.jsonl"
+            raw.write_text("\n".join(json.dumps({"word": "record", "lang_code": lang, "sounds": sounds})
+                                     for lang in ("fr", "en")) + "\n")
+            for source in ("en_UK.txt", "en_US.txt"):
+                (path / source).write_text("record\t/rɛk/\nalone\t/əˈləʊn/\n", encoding="utf-8")
+            report = pronunciation.import_open(path, {"record": word, "alone": word},
+                                               wiktionary_file=raw, ipa_dir=path)
+            self.assertEqual(report["with_human_audio"], 1)
+            self.assertEqual(report["with_british_ipa"], 2)
+            self.assertEqual(report["files"], 2)
+            with closing(store.connect(path / "study.sqlite3")) as db:
+                store.build(db, path)
+                entry = store.lookup(db, "record")
+                gb, *us = entry["pronunciations"]
+                self.assertEqual(gb["audio_ipa_match"], "same-entry-unique-dialect")
+                self.assertEqual(gb["audio_url"], url)
+                self.assertEqual({v["ipa"] for v in us}, {"ˈɹɛkɚd", "ɹɪˈkɔɹd", None})
+                self.assertTrue(all(v["source"] == "Wiktionary" for v in (gb, *us)))
+                self.assertEqual(pronunciation.audio(path, entry, "en-gb")["kind"], "human")
+                self.assertEqual({v["source"] for v in store.lookup(db, "alone")["pronunciations"]},
+                                 {"ipa-dict"})
+            pronunciation.import_open(path, {"record": word, "alone": word}, ipa_dir=path, ipa_only=True)
+            self.assertEqual(dataset.shards(path / "local" / "pronunciations")["record"]["en-gb"][0], gb)
+
+    def test_synthetic_audio_is_generated_on_request_and_labeled(self):
+        def synthesize(command, **options):
+            self.assertEqual(options["input"], "allay")
+            self.assertEqual(command[2], "en-us")
+            Path(command[4]).write_bytes(b"RIFFtestWAVE")
+
+        with tempfile.TemporaryDirectory() as directory, patch(
+                "english_memorizer.pronunciation.shutil.which", return_value="/fake/espeak-ng"), patch(
+                "english_memorizer.pronunciation.subprocess.run", side_effect=synthesize):
+            data = Path(directory)
+            result = pronunciation.audio(data, {"word": "allay", "pronunciations": []}, "en-us")
+            self.assertEqual(result["kind"], "synthetic")
+            self.assertEqual(Path(result["path"]).read_bytes(), b"RIFFtestWAVE")
 
 
 class SourceImport(unittest.TestCase):

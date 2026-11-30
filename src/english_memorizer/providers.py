@@ -324,7 +324,10 @@ def save_pronunciations(db, data, words):
             if letter not in groups:
                 path = directory / f"{letter}.json"
                 groups[letter] = load(path) if path.exists() else {}
-            groups[letter][word] = by_dialect
+            record = groups[letter].setdefault(word, {})
+            for dialect, variants in by_dialect.items():
+                record[dialect] = [item for item in record.get(dialect, [])
+                                   if item.get("source") != "Oxford Languages"] + variants
     for letter, group in groups.items():
         write_shard(directory / f"{letter}.json", group)
     return sum(map(len, groups.values()))
