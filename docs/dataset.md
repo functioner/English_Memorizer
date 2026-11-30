@@ -4,8 +4,11 @@
 > Magoosh、佛脚词表、Xatta-Trone 和两份 Barron’s），合并去重后得到 12,070 个词头，
 > 每条原始记录都保留出处。韦氏词典数据按“抓取 → 对齐 → 重建”逐步加入：每天受 API
 > 配额限制抓取约 1,000 个词条，再把义项与 GRE 释义逐条对齐，重建数据库后学习卡片随之
-> 更新，学习进度不受影响。韦氏数据和 API 密钥存放在私有子模块中，不公开。下文是英文
-> 详细说明。
+> 更新，学习进度不受影响。韦氏数据和 API 密钥存放在私有子模块中，不公开。
+>
+> 不考 GRE？把你自己的词表（托福、雅思、考研……）交给 AI，它会生成独立的词库和学习数据库，
+> 见 [Use your own word list](#use-your-own-word-list)。想给 GRE 词库加新的公开词表，见
+> [Add a source to the GRE dataset](#add-a-source-to-the-gre-dataset)。下文是英文详细说明。
 
 ## Headwords and source evidence
 
@@ -128,28 +131,7 @@ comments, and an unanswered prompt.
 
 Where each kind of data lives:
 
-```mermaid
-flowchart LR
-  API(["Merriam-Webster API<br/>韦氏 API"])
-  subgraph PUB["Public repo · 公开仓库"]
-    W["words/*.json<br/>headwords, source refs"]
-    HD["headwords.json<br/>spelling decisions"]
-  end
-  subgraph PRIV["Private submodule · 私有子模块"]
-    RAW["responses/<br/>raw lookups"]
-    CUR["a.json … z.json<br/>curated senses"]
-  end
-  subgraph LOCAL["Study host only · 仅学习主机"]
-    EV["local/evidence<br/>GRE glosses"]
-    PR["local/pronunciations<br/>IPA, audio links"]
-    Q["responses.sqlite3<br/>quota ledger"]
-    DB[("state/memorizer.sqlite3<br/>reviews, comments")]
-  end
-  API -->|fetch| RAW
-  API -.->|counts| Q
-  RAW -->|curate| CUR
-  W & HD & EV & PR & CUR -->|build| DB
-```
+![Where data lives: raw lookups and curated senses in the private submodule, headwords and spelling decisions in the public repository, and GRE glosses, pronunciations, the quota ledger, and the study database on the study host](images/data-locations.svg)
 
 - **Fetch** works through headwords alphabetically and skips archived lookups.
   It spends quota but never changes study. [Daily dictionary batches](#daily-dictionary-batches)
@@ -319,6 +301,69 @@ Save decisions as a JSON object keyed by word. Replace the example IDs below wit
 Apply with `./memo curate decisions.json`. Each word in the file replaces the previous decision for that word. Include prior matches that still apply. For a missing meaning, leave the row pending or add the row reference to `unmatched` with a reason. If a row has several meanings and only some match, use both `rows` and `unmatched` for that reference. Use an empty thesaurus mapping after reviewing a fetched result with zero relevant matches. Omit the mapping when review is pending.
 
 The dataset retains one object per selected meaning with its original source references. It also retains scoped synonyms, antonyms, related words, near antonyms, and phrases. `./memo links WORD` walks both outgoing and incoming links after a build. Related terms outside the GRE union remain edges without study cards.
+
+## Use your own word list
+
+The tool works with any vocabulary list. Keep the list in its own data folder,
+outside this repository, and give it its own study database.
+
+![Study your own word list](images/custom-list.svg)
+
+Ask the agent: **“Set up my IELTS list for study”** (or **“帮我把这个词表换成学习词库”**)
+and give it the file. It writes these files, then builds and starts study. To do it by
+hand, create two folders of letter-keyed JSON files under a data root such as
+`~/memorizer-data/ielts`.
+
+`words/m.json` lists each headword and its source rows. The source name is yours to
+choose, and the row numbers point to lines in your original list:
+
+```json
+{
+  "mitigate": {"spellings": ["mitigate"], "sources": {"ielts": [2]}, "meanings": [], "pronunciations": [], "relations": [], "comments": ""}
+}
+```
+
+`local/evidence/m.json` holds the gloss for each source row:
+
+```json
+{
+  "mitigate": {"ielts:2": {"gloss": "v. 减轻，缓和", "example": "Trees mitigate the heat."}}
+}
+```
+
+Every headword needs an entry in `local/evidence/` with at least one gloss. The build
+names any headword that is missing one. Then build and study with the same
+`--data` and `--db` every time, or set `MEMO_DATA` and `MEMO_DB`:
+
+```sh
+export MEMO_DATA=~/memorizer-data/ielts MEMO_DB=~/memorizer-data/ielts/study.sqlite3
+./memo pronunciations           # optional: IPA and recording links
+./memo build --source-fallback
+./memo study
+```
+
+Rebuild after editing the list. Reviews and comments carry over for words that stay.
+Headword review (`headwords scan`) works the same way. Merriam-Webster enrichment is
+optional and needs your own API key and a `merriam-webster/` folder inside the data root.
+Keep a personal list out of this public repository.
+
+## Add a source to the GRE dataset
+
+The GRE dataset only accepts sources that are pinned and verifiable. `seed` rebuilds
+every headword from the sources in [the manifest](../data/English/sources.json) and
+rejects a headword that no source supports. To add a published list:
+
+1. Add an importer in `src/english_memorizer/dataset.py` next to the existing ones. It
+   should keep the source's own row numbers as references and keep glosses and
+   examples in the local evidence.
+2. Record the source URL, pinned revision, path, and SHA-256 digest in the manifest.
+3. Run `./memo seed`, then `./memo headwords scan` to review new spellings, and rebuild
+   the study database. Existing reviews and comments are kept.
+4. Add the source to the table in [Headwords and source evidence](#headwords-and-source-evidence)
+   and its credit and license where required.
+
+New words then flow through the usual fetch, curate, and rebuild steps. A one-off word
+that no published list contains belongs in your own list instead.
 
 ## British and American pronunciation
 

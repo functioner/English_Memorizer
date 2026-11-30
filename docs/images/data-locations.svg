@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 590" width="680" height="590" role="img" aria-labelledby="t d">
+<title id="t">Where each kind of data lives</title>
+<desc id="d">The Merriam-Webster API fills raw lookups in the private submodule, and curation writes curated senses beside them. The public repository holds headwords, source references, and spelling decisions. GRE glosses, pronunciations, the quota ledger, and the study database stay on the study host. Build reads curated senses, the public word files, GRE glosses, and pronunciations into the study database.</desc>
+<style>
+  .bg { fill: #ffffff; }
+  .box { fill: #f4f7fb; stroke: #257de0; stroke-width: 1.5; }
+  .store { fill: #eaf2fc; stroke: #257de0; stroke-width: 2; }
+  .ask { fill: #fff6e5; stroke: #d28e05; stroke-width: 1.5; }
+  .group { fill: none; stroke: #9c9c9c; stroke-width: 1; stroke-dasharray: 5 4; }
+  .en { fill: #191919; font: 600 13px -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif; }
+  .zh { fill: #444444; font: 13px -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif; }
+  .lab { fill: #555555; font: 12px -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif; }
+  .gtitle { fill: #666666; font: 600 12px -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif; }
+  .edge { stroke: #666666; stroke-width: 1.5; fill: none; }
+  .dash { stroke-dasharray: 5 4; }
+  .head { fill: #666666; }
+  @media (prefers-color-scheme: dark) {
+    .bg { fill: #191919; }
+    .box { fill: #22262c; stroke: #338ced; }
+    .store { fill: #1d2a3a; stroke: #338ced; }
+    .ask { fill: #2e2716; stroke: #d28e05; }
+    .group { stroke: #777777; }
+    .en { fill: #efefef; } .zh { fill: #c8c8c8; } .lab, .gtitle { fill: #9c9c9c; }
+    .edge { stroke: #9c9c9c; } .head { fill: #9c9c9c; }
+  }
+</style>
+<rect class="bg" width="680" height="590" rx="10"/>
+<rect class="box" x="385.0" y="12.0" width="230" height="44" rx="8"/>
+<text class="en" x="500" y="30" text-anchor="middle">Merriam-Webster API</text>
+<text class="zh" x="500" y="48" text-anchor="middle">韦氏 API</text>
+<rect class="group" x="60" y="76" width="600" height="104" rx="10"/><text class="gtitle" x="72" y="94">Private submodule · 私有子模块</text>
+<rect class="box" x="85.0" y="110.0" width="250" height="52" rx="8"/>
+<text class="en" x="210" y="132" text-anchor="middle">a.json … z.json</text>
+<text class="zh" x="210" y="150" text-anchor="middle">curated senses 对齐后的义项</text>
+<rect class="box" x="375.0" y="110.0" width="250" height="52" rx="8"/>
+<text class="en" x="500" y="132" text-anchor="middle">responses/</text>
+<text class="zh" x="500" y="150" text-anchor="middle">raw lookups 原始查询结果</text>
+<path class="edge" d="M500,56 L500,110"/>
+<path class="head" d="M500,110 L504.5,101.0 L495.5,101.0 Z"/>
+<text class="lab" x="508" y="86" text-anchor="start">fetch</text>
+<path class="edge" d="M375,136 L335,136"/>
+<path class="head" d="M335,136 L344.0,140.5 L344.0,131.5 Z"/>
+<text class="lab" x="355" y="126" text-anchor="middle">curate</text>
+<rect class="group" x="60" y="196" width="600" height="92" rx="10"/><text class="gtitle" x="72" y="214">Public repo · 公开仓库</text>
+<rect class="box" x="85.0" y="224.0" width="400" height="52" rx="8"/>
+<text class="en" x="285" y="246" text-anchor="middle">words/ · headwords.json</text>
+<text class="zh" x="285" y="264" text-anchor="middle">headwords, sources, spelling decisions 词头与拼写决定</text>
+<rect class="group" x="60" y="304" width="600" height="270" rx="10"/><text class="gtitle" x="72" y="322">Study host only · 仅学习主机</text>
+<rect class="box" x="85.0" y="340.0" width="250" height="52" rx="8"/>
+<text class="en" x="210" y="362" text-anchor="middle">local/evidence</text>
+<text class="zh" x="210" y="380" text-anchor="middle">GRE glosses 词表释义</text>
+<rect class="box" x="375.0" y="340.0" width="250" height="52" rx="8"/>
+<text class="en" x="500" y="362" text-anchor="middle">local/pronunciations</text>
+<text class="zh" x="500" y="380" text-anchor="middle">IPA, audio links 音标与发音</text>
+<rect class="store" x="85.0" y="460.0" width="250" height="52" rx="8"/>
+<text class="en" x="210" y="482" text-anchor="middle">state/memorizer.sqlite3</text>
+<text class="zh" x="210" y="500" text-anchor="middle">reviews, comments 学习记录</text>
+<rect class="box" x="375.0" y="460.0" width="250" height="52" rx="8"/>
+<text class="en" x="500" y="482" text-anchor="middle">responses.sqlite3</text>
+<text class="zh" x="500" y="500" text-anchor="middle">quota ledger, fetch only 配额记录</text>
+<path class="edge" d="M85,136 L30,136"/>
+<path class="edge" d="M85,250 L30,250"/>
+<path class="edge" d="M85,366 L30,366"/>
+<path class="edge" d="M30,136 L30,486 L85,486"/>
+<path class="head" d="M85,486 L76.0,481.5 L76.0,490.5 Z"/>
+<text class="lab" x="36" y="430" text-anchor="start">build</text>
+<path class="edge" d="M500,392 L300,460"/>
+<path class="head" d="M300,460 L310.0,461.4 L307.1,452.8 Z"/>
+</svg>

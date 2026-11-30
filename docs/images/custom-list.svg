@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 470" width="680" height="470" role="img" aria-labelledby="t d">
+<title id="t">Study your own word list</title>
+<desc id="d">Give the agent your word list as CSV, a spreadsheet, or text. It writes headword files and gloss files into a separate data folder. Build loads them, with optional pronunciations, into a separate study database, and study works the same way as with the GRE list.</desc>
+<style>
+  .bg { fill: #ffffff; }
+  .box { fill: #f4f7fb; stroke: #257de0; stroke-width: 1.5; }
+  .store { fill: #eaf2fc; stroke: #257de0; stroke-width: 2; }
+  .ask { fill: #fff6e5; stroke: #d28e05; stroke-width: 1.5; }
+  .group { fill: none; stroke: #9c9c9c; stroke-width: 1; stroke-dasharray: 5 4; }
+  .en { fill: #191919; font: 600 13px -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif; }
+  .zh { fill: #444444; font: 13px -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif; }
+  .lab { fill: #555555; font: 12px -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif; }
+  .gtitle { fill: #666666; font: 600 12px -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif; }
+  .edge { stroke: #666666; stroke-width: 1.5; fill: none; }
+  .dash { stroke-dasharray: 5 4; }
+  .head { fill: #666666; }
+  @media (prefers-color-scheme: dark) {
+    .bg { fill: #191919; }
+    .box { fill: #22262c; stroke: #338ced; }
+    .store { fill: #1d2a3a; stroke: #338ced; }
+    .ask { fill: #2e2716; stroke: #d28e05; }
+    .group { stroke: #777777; }
+    .en { fill: #efefef; } .zh { fill: #c8c8c8; } .lab, .gtitle { fill: #9c9c9c; }
+    .edge { stroke: #9c9c9c; } .head { fill: #9c9c9c; }
+  }
+</style>
+<rect class="bg" width="680" height="470" rx="10"/>
+<rect class="box" x="190.0" y="14.0" width="300" height="52" rx="8"/>
+<text class="en" x="340" y="36" text-anchor="middle">Your word list: CSV, Excel, text</text>
+<text class="zh" x="340" y="54" text-anchor="middle">你的词表：TOEFL、雅思、考研……</text>
+<rect class="box" x="190.0" y="124.0" width="300" height="52" rx="8"/>
+<text class="en" x="340" y="146" text-anchor="middle">words/ + local/evidence/</text>
+<text class="zh" x="340" y="164" text-anchor="middle">词头文件 + 释义文件</text>
+<rect class="store" x="190.0" y="234.0" width="300" height="52" rx="8"/>
+<text class="en" x="340" y="256" text-anchor="middle">Separate study database</text>
+<text class="zh" x="340" y="274" text-anchor="middle">独立的学习数据库</text>
+<rect class="box" x="190.0" y="344.0" width="300" height="52" rx="8"/>
+<text class="en" x="340" y="366" text-anchor="middle">Same chat study</text>
+<text class="zh" x="340" y="384" text-anchor="middle">同样的对话式复习</text>
+<rect class="box" x="515.0" y="179.0" width="150" height="52" rx="8"/>
+<text class="en" x="590" y="201" text-anchor="middle">Pronunciations</text>
+<text class="zh" x="590" y="219" text-anchor="middle">音标与发音（可选）</text>
+<path class="edge" d="M340,66 L340,124"/>
+<path class="head" d="M340,124 L344.5,115.0 L335.5,115.0 Z"/>
+<text class="lab" x="350" y="100" text-anchor="start">the agent converts it · AI 帮你转换</text>
+<path class="edge" d="M340,176 L340,234"/>
+<path class="head" d="M340,234 L344.5,225.0 L335.5,225.0 Z"/>
+<text class="lab" x="350" y="210" text-anchor="start">build</text>
+<path class="edge" d="M590,231 L590,260 L490,260"/>
+<path class="head" d="M490,260 L499.0,264.5 L499.0,255.5 Z"/>
+<path class="edge" d="M340,286 L340,344"/>
+<path class="head" d="M340,344 L344.5,335.0 L335.5,335.0 Z"/>
+<text class="lab" x="340" y="430" text-anchor="middle">GRE progress stays in its own database · GRE 的学习进度互不影响</text>
+</svg>

@@ -119,19 +119,7 @@ supplies the provider keys.
 
 ## Review behavior
 
-```mermaid
-flowchart TD
-  N["Ask one word, no hints<br/>只显示单词"] --> Q{"Do you remember it?<br/>还记得吗？"}
-  Q -->|"yes 记得"| A["Reveal meaning, IPA, audio<br/>揭晓释义、音标、发音"]
-  Q -->|"unsure 模糊"| A
-  Q -->|"no 忘了"| A
-  A --> S["FSRS reschedules<br/>FSRS 安排下次复习"]
-  A -.->|"Actually I didn't know it<br/>评错了？amend 更正"| S
-  S -->|"yes: when recall nears 90%"| D["Due queue<br/>待复习队列"]
-  S -->|"unsure: within 24 h"| D
-  S -->|"no: in 10 min"| D
-  D -->|"due words first, then up to 10 new<br/>先复习到期词，再学新词"| N
-```
+![The study loop: ask one word, rate yes, unsure, or no, reveal the meaning, reschedule with FSRS, and repeat from the due queue; a mistaken rating can be amended](images/study-loop.svg)
 
 The study workflow follows the three-way recall and due-review model exposed by [MaiMemo’s memo-api skill](https://github.com/maimemo/memo-skills/tree/main/memo-api). For local scheduling it uses the [FSRS-6 memory model](https://github.com/open-spaced-repetition/awesome-fsrs/wiki/The-Algorithm#fsrs-6), which originated in MaiMemo’s DHP research. The published default weights update difficulty and stability. The application targets 90% recall for `yes` and uses shorter retry steps for `no` and `unsure`.
 

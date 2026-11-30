@@ -1,45 +1,10 @@
 # English Memorizer
 
-A local GRE vocabulary dataset and spaced-repetition tool. The checked-in dataset preserves **12,075 source headwords** from GRE-CN, the Xatta-Trone collection, and two Barron’s lists. Reviewed spelling decisions give **12,070 study headwords** while keeping the original source references. The tool needs only Python 3.9 or newer and its standard library, so it runs unchanged on Ubuntu and macOS.
+用 AI 对话背 GRE 单词：一次问一个词，你答记得 / 忘了 / 模糊，它揭晓释义和发音，并按遗忘曲线安排复习。
 
-**中文用户请看 → [中文简介](#中文简介)**
+Learn GRE vocabulary by chatting with an AI agent. [English overview](#overview)
 
-## How it works · 工作原理
-
-```mermaid
-flowchart LR
-  SRC["7 GRE word lists<br/>7 个 GRE 词表"] -->|seed| EV["GRE glosses<br/>词表原始释义"]
-  SRC --> HW["12,070 headwords<br/>拼写审核后的词头"]
-  HW -->|fetch| MW["Merriam-Webster entries<br/>韦氏词典原始数据"]
-  MW -->|curate| CUR["Senses matched to GRE<br/>按 GRE 考点对齐的义项"]
-  PR["Wiktionary · ipa-dict<br/>音标与真人发音"] --> DB
-  EV -->|build| DB[("Study database<br/>学习数据库")]
-  CUR -->|build| DB
-  DB --> ST["Chat study with FSRS<br/>对话式复习"]
-  ST -.->|"wrong card? 纠错"| CUR
-```
-
-Study starts from the GRE glosses on day one. Each curation batch replaces those
-glosses with matched dictionary senses, and rebuilding keeps every review.
-[Fetch → curate → rebuild → study](docs/dataset.md#from-dictionary-fetch-to-study)
-
-## 中文简介
-
-English Memorizer 是一个 GRE 背单词工具。在 Codex 或 Claude Code 的对话里，AI
-每次只问一个词：“还记得 ‹单词› 的意思吗？”你回答 **记得 / 忘了 / 模糊**，它再揭晓
-释义、音标和真人发音，并用记忆模型安排下一次复习。
-
-- **词表全**：合并再要你命3000、张红岩《GRE 词以类记》、佛脚词表、Magoosh、
-  Barron’s 等 7 个来源，共 12,070 个词头，每个词都保留原始出处。
-- **释义准**：第一天就能用词表自带的中英文释义开始学；韦氏词典（Merriam-Webster）
-  的义项按 GRE 考点逐条对齐后再替换进来，学习进度不受影响。
-- **复习科学**：基于艾宾浩斯遗忘曲线思想的 FSRS-6 模型，在回忆率降到约 90% 时安排
-  复习。熟词越隔越久，生词反复巩固。[看图](#scheduling-and-the-forgetting-curve)
-- **像跟老师对话**：评错了可以说“其实我不认识这个词”来更正；易混词、记忆技巧可以
-  让 AI 记成笔记；通过 Claude Code Remote Control 还能在手机上学。
-- **轻量、私有**：只需 Python 3.9+ 标准库，学习记录保存在你自己的机器上。
-
-### 对话示例
+## 对话示例
 
 下面是在沙盒数据库里真实跑出来的一段学习对话（单词、释义、音标和复习时间都来自工具的
 实际输出，时间按北京时间显示）。你只需要像跟老师聊天一样回答：
@@ -112,16 +77,61 @@ AI 在后台调用 `./memo` 的 JSON 命令，令牌（token）不会展示给�
 
 </details>
 
-**开始使用**：用 Codex 或 Claude Code 打开本仓库，说 **“开始今天的单词复习”**（英文
-“Start my daily vocabulary review.” 也可以）。只用终端的话：
+## 开始使用
 
-```sh
-./memo seed
-./memo build --source-fallback
-./memo study
-```
+1. 克隆仓库。只需要 Python 3.9 或更高版本，不用安装其他依赖：
 
-想了解实现细节，请阅读下面的英文文档。
+   ```sh
+   git clone https://github.com/functioner/English_Memorizer.git
+   cd English_Memorizer
+   ```
+
+2. 用 Codex 或 Claude Code 打开这个目录，说 **“开始今天的单词复习”**（英文
+   “Start my daily vocabulary review.” 也可以）。第一次使用时 AI 会自动建好词库，
+   之后每天说一句话就能开始复习。
+
+## 中文简介
+
+English Memorizer 是一个 GRE 背单词工具。在 Codex 或 Claude Code 的对话里，AI
+每次只问一个词：“还记得 ‹单词› 的意思吗？”你回答 **记得 / 忘了 / 模糊**，它再揭晓
+释义、音标和真人发音，并用记忆模型安排下一次复习。
+
+- **词表全**：合并再要你命3000、张红岩《GRE 词以类记》、佛脚词表、Magoosh、
+  Barron’s 等 7 个来源，共 12,070 个词头，每个词都保留原始出处。
+- **释义准**：第一天就能用词表自带的中英文释义开始学；韦氏词典（Merriam-Webster）
+  的义项按 GRE 考点逐条对齐后再替换进来，学习进度不受影响。
+- **复习科学**：基于艾宾浩斯遗忘曲线思想的 FSRS-6 模型，在回忆率降到约 90% 时安排
+  复习。熟词越隔越久，生词反复巩固。[看图](#scheduling-and-the-forgetting-curve)
+- **像跟老师对话**：评错了可以说“其实我不认识这个词”来更正；易混词、记忆技巧可以
+  让 AI 记成笔记；通过 Claude Code Remote Control 还能在手机上学。
+- **轻量、私有**：只需 Python 3.9+ 标准库，学习记录保存在你自己的机器上。
+
+## 打造你自己的词库
+
+- **不考 GRE 也能用**：托福、雅思、考研、六级，或者你自己整理的生词本都可以。把词表
+  （CSV、Excel 或纯文本）交给 AI，说“帮我把这个词表换成学习词库”，它会生成词库文件
+  并建立一个独立的学习数据库，GRE 的学习进度互不影响。音标和真人发音同样可以自动导入。
+- **加新词、加新词源**：零散的新词可以放进你自己的词表。想给 GRE 词库增加一个公开词表，
+  需要为它写一个导入器并登记来源和校验值，这样每个词都能追溯到原始出处。
+- **你的反馈会被记住**：评错了随时更正，复习计划会重新计算；易混词、记忆技巧可以记成
+  笔记，下次揭晓答案时提醒你；发现释义不全或有错，告诉 AI，它会在整理词库时修正，
+  修正后所有人的卡片都会变好。
+
+![自己的词表也能用：交给 AI 转换，建立独立的学习数据库，用同样的方式复习](docs/images/custom-list.svg)
+
+详见 [Make it yours](#make-it-yours)。想了解实现细节，请阅读下面的英文文档。
+
+## Overview
+
+A local GRE vocabulary dataset and spaced-repetition tool. The checked-in dataset preserves **12,075 source headwords** from GRE-CN, the Xatta-Trone collection, and two Barron’s lists. Reviewed spelling decisions give **12,070 study headwords** while keeping the original source references. The tool needs only Python 3.9 or newer and its standard library, so it runs unchanged on Ubuntu and macOS.
+
+## How it works · 工作原理
+
+![How it works: seven GRE word lists provide GRE glosses and 12,070 headwords; headwords are fetched from Merriam-Webster and curated against the GRE meanings; glosses, curated senses, and pronunciations are built into the study database, which drives chat study with FSRS](docs/images/pipeline.svg)
+
+Study starts from the GRE glosses on day one. Each curation batch replaces those
+glosses with matched dictionary senses, and rebuilding keeps every review.
+[Fetch → curate → rebuild → study](docs/dataset.md#from-dictionary-fetch-to-study)
 
 ## Start studying with Codex or Claude Code
 
@@ -196,6 +206,30 @@ this public repository or paste them into chat.
 ### macOS
 
 The built-in `/usr/bin/python3` (3.9) and Homebrew's `python3` both work. To choose an interpreter, set `MEMO_PYTHON`, for example `MEMO_PYTHON=/usr/bin/python3 ./memo stats`. If downloads fail certificate checks under a python.org build, the tool falls back to the macOS system CA bundle. Running that build's `Install Certificates.command` also fixes it. Shard loading ignores Finder's `.DS_Store` and the AppleDouble `._*` files that macOS archives and external drives produce.
+
+## Make it yours
+
+![Study your own word list: the agent converts it into a separate data folder, builds a separate study database, and study works the same way](docs/images/custom-list.svg)
+
+**Not preparing for the GRE?** Study any list: TOEFL, IELTS, a textbook, or your own
+notebook. Give the agent the list as CSV, a spreadsheet, or plain text and ask it to
+set the list up for study. It writes the list into a separate data folder and uses a
+separate study database, so your GRE progress stays apart. Pronunciations import the
+same way. [Use your own word list](docs/dataset.md#use-your-own-word-list)
+
+**Adding words or sources.** Put personal words in your own list. To add a published
+list to the GRE dataset, write an importer for it and record its pinned revision and
+checksum, so every word keeps a reference to its original row.
+[Add a source to the GRE dataset](docs/dataset.md#add-a-source-to-the-gre-dataset)
+
+**Your feedback is kept and used.**
+- *Correct a rating* when you realize you didn't know a word, or did. The schedule is
+  recomputed. [Amend](docs/study.md#review-behavior)
+- *Keep memory aids* such as confusable words or mnemonics as comments. They appear the
+  next time the answer is revealed.
+- *Report a wrong or incomplete card.* The agent fixes it through curation or a headword
+  decision, and the fix reaches every checkout after a rebuild.
+  [Feedback loop](docs/study.md#feedback-loop)
 
 ## Reviews and comments
 

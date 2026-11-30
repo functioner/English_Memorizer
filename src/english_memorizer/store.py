@@ -102,7 +102,12 @@ def snapshot(data, fallback=False, catalog=None, curated=None):
     pronunciation = shards(data / "local" / "pronunciations")
     evidence = shards(data / "local" / "evidence") if fallback else {}
     if fallback and evidence.keys() != raw.keys():
-        raise ValueError("The full source evidence is required for fallback. Run seed first.")
+        missing = sorted(raw.keys() - evidence.keys())
+        if not missing:
+            raise ValueError("Source evidence lists words that are not in the word shards. Run seed first.")
+        shown = ", ".join(missing[:5]) + (f" and {len(missing) - 5} more" if len(missing) > 5 else "")
+        raise ValueError(f"Gloss entries are missing in local/evidence for {shown}. "
+                         "Run seed for the GRE lists, or add them to your own list.")
     for word, base_record in base.items():
         record = dict(base_record)
         forms = record.get("headword_forms", {})

@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 560" width="680" height="560" role="img" aria-labelledby="t d">
+<title id="t">The study loop</title>
+<desc id="d">The agent asks one word with no hints. You answer yes, unsure, or no, and it reveals the meaning, IPA, and audio. FSRS reschedules the word: yes when recall nears 90%, unsure within 24 hours, no in 10 minutes. A mistaken rating can be amended. Due words come first, then up to 10 new words a day.</desc>
+<style>
+  .bg { fill: #ffffff; }
+  .box { fill: #f4f7fb; stroke: #257de0; stroke-width: 1.5; }
+  .store { fill: #eaf2fc; stroke: #257de0; stroke-width: 2; }
+  .ask { fill: #fff6e5; stroke: #d28e05; stroke-width: 1.5; }
+  .group { fill: none; stroke: #9c9c9c; stroke-width: 1; stroke-dasharray: 5 4; }
+  .en { fill: #191919; font: 600 13px -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif; }
+  .zh { fill: #444444; font: 13px -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif; }
+  .lab { fill: #555555; font: 12px -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif; }
+  .gtitle { fill: #666666; font: 600 12px -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif; }
+  .edge { stroke: #666666; stroke-width: 1.5; fill: none; }
+  .dash { stroke-dasharray: 5 4; }
+  .head { fill: #666666; }
+  @media (prefers-color-scheme: dark) {
+    .bg { fill: #191919; }
+    .box { fill: #22262c; stroke: #338ced; }
+    .store { fill: #1d2a3a; stroke: #338ced; }
+    .ask { fill: #2e2716; stroke: #d28e05; }
+    .group { stroke: #777777; }
+    .en { fill: #efefef; } .zh { fill: #c8c8c8; } .lab, .gtitle { fill: #9c9c9c; }
+    .edge { stroke: #9c9c9c; } .head { fill: #9c9c9c; }
+  }
+</style>
+<rect class="bg" width="680" height="560" rx="10"/>
+<rect class="box" x="230.0" y="14.0" width="260" height="52" rx="8"/>
+<text class="en" x="360" y="36" text-anchor="middle">Ask one word, no hints</text>
+<text class="zh" x="360" y="54" text-anchor="middle">只显示单词</text>
+<rect class="ask" x="230.0" y="114.0" width="260" height="52" rx="26.0"/>
+<text class="en" x="360" y="136" text-anchor="middle">Do you remember it?</text>
+<text class="zh" x="360" y="154" text-anchor="middle">还记得吗？</text>
+<rect class="box" x="230.0" y="224.0" width="260" height="52" rx="8"/>
+<text class="en" x="360" y="246" text-anchor="middle">Reveal meaning, IPA, audio</text>
+<text class="zh" x="360" y="264" text-anchor="middle">揭晓释义、音标、发音</text>
+<rect class="box" x="230.0" y="334.0" width="260" height="52" rx="8"/>
+<text class="en" x="360" y="356" text-anchor="middle">FSRS reschedules</text>
+<text class="zh" x="360" y="374" text-anchor="middle">FSRS 安排下次复习</text>
+<rect class="store" x="230.0" y="464.0" width="260" height="52" rx="8"/>
+<text class="en" x="360" y="486" text-anchor="middle">Due queue</text>
+<text class="zh" x="360" y="504" text-anchor="middle">待复习队列</text>
+<path class="edge" d="M360,66 L360,114"/>
+<path class="head" d="M360,114 L364.5,105.0 L355.5,105.0 Z"/>
+<path class="edge" d="M360,166 L360,224"/>
+<path class="head" d="M360,224 L364.5,215.0 L355.5,215.0 Z"/>
+<text class="lab" x="370" y="199" text-anchor="start">yes 记得 · unsure 模糊 · no 忘了</text>
+<path class="edge" d="M360,276 L360,334"/>
+<path class="head" d="M360,334 L364.5,325.0 L355.5,325.0 Z"/>
+<path class="edge" d="M360,386 L360,464"/>
+<path class="head" d="M360,464 L364.5,455.0 L355.5,455.0 Z"/>
+<text class="lab" x="370" y="408" text-anchor="start">yes: when recall nears 90%</text>
+<text class="lab" x="370" y="424" text-anchor="start">unsure: within 24 h</text>
+<text class="lab" x="370" y="440" text-anchor="start">no: in 10 min</text>
+<path class="edge dash" d="M490,250 L580,250 L580,360 L490,360"/>
+<path class="head" d="M490,360 L499.0,364.5 L499.0,355.5 Z"/>
+<text class="lab" x="588" y="290" text-anchor="start">Rated wrong?</text>
+<text class="lab" x="588" y="306" text-anchor="start">评错了？</text>
+<text class="lab" x="588" y="322" text-anchor="start">amend 更正</text>
+<path class="edge" d="M230,490 L40,490 L40,40 L230,40"/>
+<path class="head" d="M230,40 L221.0,35.5 L221.0,44.5 Z"/>
+<text class="lab" x="52" y="250" text-anchor="start">Due words first,</text>
+<text class="lab" x="52" y="266" text-anchor="start">then up to 10 new</text>
+<text class="lab" x="52" y="282" text-anchor="start">先复习到期词，</text>
+<text class="lab" x="52" y="298" text-anchor="start">再学新词</text>
+</svg>

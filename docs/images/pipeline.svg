@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 610" width="680" height="610" role="img" aria-labelledby="t d">
+<title id="t">How English Memorizer works</title>
+<desc id="d">Seven GRE word lists provide GRE glosses and 12,070 headwords. Headwords are fetched from Merriam-Webster and curated against the GRE meanings. GRE glosses, curated senses, and pronunciations from Wiktionary and ipa-dict are built into the study database, which drives chat study with FSRS. A wrong card feeds back into curation.</desc>
+<style>
+  .bg { fill: #ffffff; }
+  .box { fill: #f4f7fb; stroke: #257de0; stroke-width: 1.5; }
+  .store { fill: #eaf2fc; stroke: #257de0; stroke-width: 2; }
+  .ask { fill: #fff6e5; stroke: #d28e05; stroke-width: 1.5; }
+  .group { fill: none; stroke: #9c9c9c; stroke-width: 1; stroke-dasharray: 5 4; }
+  .en { fill: #191919; font: 600 13px -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif; }
+  .zh { fill: #444444; font: 13px -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif; }
+  .lab { fill: #555555; font: 12px -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif; }
+  .gtitle { fill: #666666; font: 600 12px -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif; }
+  .edge { stroke: #666666; stroke-width: 1.5; fill: none; }
+  .dash { stroke-dasharray: 5 4; }
+  .head { fill: #666666; }
+  @media (prefers-color-scheme: dark) {
+    .bg { fill: #191919; }
+    .box { fill: #22262c; stroke: #338ced; }
+    .store { fill: #1d2a3a; stroke: #338ced; }
+    .ask { fill: #2e2716; stroke: #d28e05; }
+    .group { stroke: #777777; }
+    .en { fill: #efefef; } .zh { fill: #c8c8c8; } .lab, .gtitle { fill: #9c9c9c; }
+    .edge { stroke: #9c9c9c; } .head { fill: #9c9c9c; }
+  }
+</style>
+<rect class="bg" width="680" height="610" rx="10"/>
+<rect class="box" x="240.0" y="14.0" width="200" height="52" rx="8"/>
+<text class="en" x="340" y="36" text-anchor="middle">7 GRE word lists</text>
+<text class="zh" x="340" y="54" text-anchor="middle">7 个 GRE 词表</text>
+<rect class="box" x="20.0" y="114.0" width="200" height="52" rx="8"/>
+<text class="en" x="120" y="136" text-anchor="middle">GRE glosses</text>
+<text class="zh" x="120" y="154" text-anchor="middle">词表原始释义</text>
+<rect class="box" x="240.0" y="114.0" width="200" height="52" rx="8"/>
+<text class="en" x="340" y="136" text-anchor="middle">12,070 headwords</text>
+<text class="zh" x="340" y="154" text-anchor="middle">拼写审核后的词头</text>
+<rect class="box" x="240.0" y="214.0" width="200" height="52" rx="8"/>
+<text class="en" x="340" y="236" text-anchor="middle">Merriam-Webster entries</text>
+<text class="zh" x="340" y="254" text-anchor="middle">韦氏词典原始数据</text>
+<rect class="box" x="20.0" y="214.0" width="200" height="52" rx="8"/>
+<text class="en" x="120" y="236" text-anchor="middle">Wiktionary · ipa-dict</text>
+<text class="zh" x="120" y="254" text-anchor="middle">音标与真人发音</text>
+<rect class="box" x="240.0" y="314.0" width="200" height="52" rx="8"/>
+<text class="en" x="340" y="336" text-anchor="middle">Senses matched to GRE</text>
+<text class="zh" x="340" y="354" text-anchor="middle">按 GRE 考点对齐的义项</text>
+<rect class="store" x="240.0" y="424.0" width="200" height="52" rx="8"/>
+<text class="en" x="340" y="446" text-anchor="middle">Study database</text>
+<text class="zh" x="340" y="464" text-anchor="middle">学习数据库</text>
+<rect class="box" x="465.0" y="424.0" width="190" height="52" rx="8"/>
+<text class="en" x="560" y="446" text-anchor="middle">Chat study with FSRS</text>
+<text class="zh" x="560" y="464" text-anchor="middle">对话式复习</text>
+<path class="edge" d="M290,66 L170,114"/>
+<path class="head" d="M170,114 L180.0,114.8 L176.7,106.5 Z"/>
+<text class="lab" x="196" y="86" text-anchor="start">seed</text>
+<path class="edge" d="M340,66 L340,114"/>
+<path class="head" d="M340,114 L344.5,105.0 L335.5,105.0 Z"/>
+<path class="edge" d="M340,166 L340,214"/>
+<path class="head" d="M340,214 L344.5,205.0 L335.5,205.0 Z"/>
+<text class="lab" x="348" y="194" text-anchor="start">fetch</text>
+<path class="edge" d="M340,266 L340,314"/>
+<path class="head" d="M340,314 L344.5,305.0 L335.5,305.0 Z"/>
+<text class="lab" x="348" y="294" text-anchor="start">curate</text>
+<path class="edge" d="M340,366 L340,424"/>
+<path class="head" d="M340,424 L344.5,415.0 L335.5,415.0 Z"/>
+<text class="lab" x="348" y="399" text-anchor="start">build</text>
+<path class="edge" d="M20,140 L10,140 L10,462 L240,462"/>
+<path class="head" d="M240,462 L231.0,457.5 L231.0,466.5 Z"/>
+<path class="edge" d="M120,266 L120,440 L240,440"/>
+<path class="head" d="M240,440 L231.0,435.5 L231.0,444.5 Z"/>
+<text class="lab" x="150" y="433" text-anchor="start">build</text>
+<path class="edge" d="M440,450 L465,450"/>
+<path class="head" d="M465,450 L456.0,445.5 L456.0,454.5 Z"/>
+<path class="edge dash" d="M560,424 L560,340 L440,340"/>
+<path class="head" d="M440,340 L449.0,344.5 L449.0,335.5 Z"/>
+<text class="lab" x="568" y="372" text-anchor="start">wrong card?</text>
+<text class="lab" x="568" y="388" text-anchor="start">纠错</text>
+<text class="lab" x="340" y="520" text-anchor="middle">Study starts from the GRE glosses on day one.</text>
+<text class="lab" x="340" y="536" text-anchor="middle">第一天就能用词表释义开始学，对齐后的韦氏义项随后替换进来。</text>
+<text class="lab" x="340" y="570" text-anchor="middle">Rebuilding keeps every review · 重建数据库不会丢失学习进度</text>
+</svg>
