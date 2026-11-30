@@ -12,7 +12,9 @@ in the study chat. [Codex study guide](docs/study.md)
 When moving the database to a different machine, follow the
 [study host migration checklist](docs/study.md#move-to-a-new-study-host).
 
-For direct terminal use, the equivalent first-time setup is:
+For direct terminal use, this first-time setup uses the original GRE glosses
+and works without the private submodule. To include Merriam-Webster entries,
+[initialize the submodule](#private-merriam-webster-data) before running `build`.
 
 ```sh
 ./memo seed
@@ -36,23 +38,28 @@ The SQLite database, GRE glosses, and pronunciation records stay local. The pron
 
 ### Private Merriam-Webster data
 
-The private `data/English/merriam-webster/` submodule holds readable JSON for
-downloaded dictionary and thesaurus responses and curated entries. To get the
-assets on this machine, use a GitHub SSH identity with access and run:
+A plain `git clone` leaves the private Merriam-Webster submodule uninitialized.
+**Initialize it if you want to study curated Merriam-Webster entries, reuse
+downloaded responses, or fetch new ones.** Skip it for GRE-only study.
+
+From the cloned checkout, run the following with a GitHub SSH identity that has
+access to `functioner/merriam-webster`:
 
 ```sh
 git submodule update --init -- data/English/merriam-webster
 ```
 
+You can also use `git clone --recurse-submodules` to initialize it during the clone.
+
 Run `./memo build` after updating the submodule, or use your usual
-`./memo build --source-fallback` to include GRE source glosses. The fallback
-also works without submodule access. Back up new batches by pushing the private
-asset commit first, then committing and pushing the new submodule pin here.
+`./memo build --source-fallback` to include GRE source glosses. Back up new
+batches by pushing the private asset commit first, then committing and pushing
+the new submodule pin here.
 [Backup commands](docs/dataset.md#back-up-an-enrichment-batch) · [Older-cache migration](docs/dataset.md#migrate-older-merriam-webster-data)
 
 The API keys are tracked in `keys.json` in the private submodule, and the tool
 reads them from there, so a new host gets them with `git submodule update --init`.
-Without submodule access, set `MW_DICTIONARY_KEY` or `MW_THESAURUS_KEY` for the
+To use different keys, set `MW_DICTIONARY_KEY` or `MW_THESAURUS_KEY` for the
 reference you fetch, or point `MEMO_MW_KEYS` at a file in the format of
 [the example config](config/merriam-webster.example.json). Curation, builds, and
 study use checked-out records without API credentials. Never copy the keys into
