@@ -25,6 +25,17 @@ GIT_COMMITTER_NAME=Codex GIT_COMMITTER_EMAIL=codex@openai.com \
 git commit -m "Describe the change" -m "Co-authored-by: Codex <codex@openai.com>"
 ```
 
+## Documentation
+
+Write the README and the guides in `docs/` in English first. Each one keeps a short
+Chinese section (`中文简介` or `中文说明`) for Chinese-speaking readers. Keep it brief
+and inviting, not a translation, and leave implementation detail to the English
+text. When a change affects what a Chinese section describes, update that section
+in the same change. Explain flows and other ideas that read better visually with a
+diagram: Mermaid in Markdown, or an SVG in `docs/images/` generated from the code
+with its generator script kept alongside. Keep diagram labels bilingual where space
+allows.
+
 ## Run daily study in Codex
 
 When the learner says “Start my daily vocabulary review,” “Review my words,” or asks

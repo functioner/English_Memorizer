@@ -1,5 +1,12 @@
 # Dataset construction
 
+> **中文说明**：词表来自 7 个公开 GRE 词表（再要你命3000、张红岩《GRE 词以类记》、
+> Magoosh、佛脚词表、Xatta-Trone 和两份 Barron’s），合并去重后得到 12,070 个词头，
+> 每条原始记录都保留出处。韦氏词典数据按“抓取 → 对齐 → 重建”逐步加入：每天受 API
+> 配额限制抓取约 1,000 个词条，再把义项与 GRE 释义逐条对齐，重建数据库后学习卡片随之
+> 更新，学习进度不受影响。韦氏数据和 API 密钥存放在私有子模块中，不公开。下文是英文
+> 详细说明。
+
 ## Headwords and source evidence
 
 The inputs are the four [GRE-CN lists](https://github.com/LER0ever/GRE-CN),
@@ -118,6 +125,31 @@ comments, and an unanswered prompt.
 | 2. Curate | `./memo candidates --pending 20`, then `./memo curate decisions.json` | Senses that match the GRE meanings are written to the curated shards. |
 | 3. Rebuild | `./memo build --source-fallback` (or `./memo build` for curated entries only) | The study database loads the curated shards and keeps progress. |
 | 4. Study | “Start my daily vocabulary review” or `./memo study` | Curated words show dictionary senses. Words without curation keep their GRE glosses. |
+
+Where each kind of data lives:
+
+```mermaid
+flowchart LR
+  API(["Merriam-Webster API<br/>韦氏 API"])
+  subgraph PUB["Public repo · 公开仓库"]
+    W["words/*.json<br/>headwords, source refs"]
+    HD["headwords.json<br/>spelling decisions"]
+  end
+  subgraph PRIV["Private submodule · 私有子模块"]
+    RAW["responses/<br/>raw lookups"]
+    CUR["a.json … z.json<br/>curated senses"]
+  end
+  subgraph LOCAL["Study host only · 仅学习主机"]
+    EV["local/evidence<br/>GRE glosses"]
+    PR["local/pronunciations<br/>IPA, audio links"]
+    Q["responses.sqlite3<br/>quota ledger"]
+    DB[("state/memorizer.sqlite3<br/>reviews, comments")]
+  end
+  API -->|fetch| RAW
+  API -.->|counts| Q
+  RAW -->|curate| CUR
+  W & HD & EV & PR & CUR -->|build| DB
+```
 
 - **Fetch** works through headwords alphabetically and skips archived lookups.
   It spends quota but never changes study. [Daily dictionary batches](#daily-dictionary-batches)

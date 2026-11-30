@@ -2,6 +2,54 @@
 
 A local GRE vocabulary dataset and spaced-repetition tool. The checked-in dataset preserves **12,075 source headwords** from GRE-CN, the Xatta-Trone collection, and two Barron’s lists. Reviewed spelling decisions give **12,070 study headwords** while keeping the original source references. The tool needs only Python 3.9 or newer and its standard library, so it runs unchanged on Ubuntu and macOS.
 
+**中文用户请看 → [中文简介](#中文简介)**
+
+## How it works · 工作原理
+
+```mermaid
+flowchart LR
+  SRC["7 GRE word lists<br/>7 个 GRE 词表"] -->|seed| EV["GRE glosses<br/>词表原始释义"]
+  SRC --> HW["12,070 headwords<br/>拼写审核后的词头"]
+  HW -->|fetch| MW["Merriam-Webster entries<br/>韦氏词典原始数据"]
+  MW -->|curate| CUR["Senses matched to GRE<br/>按 GRE 考点对齐的义项"]
+  PR["Wiktionary · ipa-dict<br/>音标与真人发音"] --> DB
+  EV -->|build| DB[("Study database<br/>学习数据库")]
+  CUR -->|build| DB
+  DB --> ST["Chat study with FSRS<br/>对话式复习"]
+  ST -.->|"wrong card? 纠错"| CUR
+```
+
+Study starts from the GRE glosses on day one. Each curation batch replaces those
+glosses with matched dictionary senses, and rebuilding keeps every review.
+[Fetch → curate → rebuild → study](docs/dataset.md#from-dictionary-fetch-to-study)
+
+## 中文简介
+
+English Memorizer 是一个 GRE 背单词工具。在 Codex 或 Claude Code 的对话里，AI
+每次只问一个词：“还记得 ‹单词› 的意思吗？”你回答 **记得 / 忘了 / 模糊**，它再揭晓
+释义、音标和真人发音，并用记忆模型安排下一次复习。
+
+- **词表全**：合并再要你命3000、张红岩《GRE 词以类记》、佛脚词表、Magoosh、
+  Barron’s 等 7 个来源，共 12,070 个词头，每个词都保留原始出处。
+- **释义准**：第一天就能用词表自带的中英文释义开始学；韦氏词典（Merriam-Webster）
+  的义项按 GRE 考点逐条对齐后再替换进来，学习进度不受影响。
+- **复习科学**：基于艾宾浩斯遗忘曲线思想的 FSRS-6 模型，在回忆率降到约 90% 时安排
+  复习。熟词越隔越久，生词反复巩固。[看图](#scheduling-and-the-forgetting-curve)
+- **像跟老师对话**：评错了可以说“其实我不认识这个词”来更正；易混词、记忆技巧可以
+  让 AI 记成笔记；通过 Claude Code Remote Control 还能在手机上学。
+- **轻量、私有**：只需 Python 3.9+ 标准库，学习记录保存在你自己的机器上。
+
+**开始使用**：用 Codex 或 Claude Code 打开本仓库，说 **“Start my daily vocabulary
+review.”**（用中文说“开始今天的单词复习”也可以）。只用终端的话：
+
+```sh
+./memo seed
+./memo build --source-fallback
+./memo study
+```
+
+想了解实现细节，请阅读下面的英文文档。
+
 ## Start studying in Codex
 
 Open this checkout as a Codex project and say **“Start my daily vocabulary review.”**
@@ -110,6 +158,8 @@ Starting from a new word, the intervals look like this:
 | `no`, then `yes` | 10 minutes, 1 day, 2, 6, 18, 45 days |
 | `unsure`, then `yes` | 1 day, 5, 17, 50, 133 days |
 
+![Predicted recall of one word over 90 days. Reviews on days 2, 13, and 59 each reset recall to 100%, and each later curve falls more slowly. Without reviews, recall falls to about 57% by day 90.](docs/images/forgetting-curve.svg)
+
 The model uses FSRS’s published default weights and a fixed 90% recall target. It
 does not tune the weights to your own history.
-[Review behavior](docs/study.md#review-behavior) · [Scheduler](src/english_memorizer/schedule.py)
+[Review behavior](docs/study.md#review-behavior) · [Scheduler](src/english_memorizer/schedule.py) · [Chart source](docs/images/forgetting-curve.py)

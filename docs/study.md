@@ -1,5 +1,11 @@
 # Daily vocabulary review in Codex
 
+> **中文说明**：用 Codex 或 Claude Code 打开本仓库，说 “Start my daily vocabulary
+> review.” 即可开始。AI 每次只问一个词，你回答 yes（记得）、no（忘了）或 unsure
+> （模糊），它再揭晓释义和发音，并安排下次复习。说 “Pause” 暂停，“Show me” 直接看
+> 答案，“Actually I didn't know ‹word›” 更正评分。学习记录只保存在学习主机的 SQLite
+> 数据库里，也可以通过 Claude Code Remote Control 在手机上学。下文是英文详细说明。
+
 Open this repository in Codex. In a chat for the project, say:
 
 > Start my daily vocabulary review. Ask one word at a time, wait for my
@@ -108,6 +114,20 @@ To fetch new data there, initialize the private submodule: its `keys.json`
 supplies the provider keys.
 
 ## Review behavior
+
+```mermaid
+flowchart TD
+  N["Ask one word, no hints<br/>只显示单词"] --> Q{"Do you remember it?<br/>还记得吗？"}
+  Q -->|"yes 记得"| A["Reveal meaning, IPA, audio<br/>揭晓释义、音标、发音"]
+  Q -->|"unsure 模糊"| A
+  Q -->|"no 忘了"| A
+  A --> S["FSRS reschedules<br/>FSRS 安排下次复习"]
+  A -.->|"Actually I didn't know it<br/>评错了？amend 更正"| S
+  S -->|"yes: when recall nears 90%"| D["Due queue<br/>待复习队列"]
+  S -->|"unsure: within 24 h"| D
+  S -->|"no: in 10 min"| D
+  D -->|"due words first, then up to 10 new<br/>先复习到期词，再学新词"| N
+```
 
 The study workflow follows the three-way recall and due-review model exposed by [MaiMemo’s memo-api skill](https://github.com/maimemo/memo-skills/tree/main/memo-api). For local scheduling it uses the [FSRS-6 memory model](https://github.com/open-spaced-repetition/awesome-fsrs/wiki/The-Algorithm#fsrs-6), which originated in MaiMemo’s DHP research. The published default weights update difficulty and stability. The application targets 90% recall for `yes` and uses shorter retry steps for `no` and `unsure`.
 
