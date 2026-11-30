@@ -247,9 +247,6 @@ Words whose only sources are spelling lists become studyable after dictionary cu
 `./vocab build` to study only curated entries. Rebuilding the same database preserves
 reviews and comments. Set `VOCAB_TZ=America/Los_Angeles` for Pacific daily counts.
 
-The command was previously `./memo`, with `MEMO_*` environment variables. Both still work
-as aliases, so older setups keep running.
-
 ## Dataset and enrichment
 
 Meanings come from the official [Merriam-Webster API](https://dictionaryapi.com/): the

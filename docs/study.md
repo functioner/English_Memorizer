@@ -38,7 +38,7 @@ agent's environment. In the study chat, give the agent your actual alias and che
 > Start my daily vocabulary review.
 
 Keep using that checkout from any laptop, phone, or agent session. The default
-database is `state/memorizer.sqlite3` within the checkout. For a custom location use
+database is `state/vocab.sqlite3` within the checkout. For a custom location use
 the same `VOCAB_DB` and `VOCAB_TZ` across sessions. `--db` and `--data` can also be
 placed before the subcommand. The private submodule carries a backup of the
 provider keys.
@@ -98,7 +98,7 @@ that host and checkout. Follow this checklist when the database itself moves.
 - [ ] Privately copy these Git-ignored files from the old host while the tool
   is idle. If you use `VOCAB_DATA` or `--data`, copy the data directories from
   your custom data root.
-  - `state/memorizer.sqlite3`, or the database you selected with `VOCAB_DB` or
+  - `state/vocab.sqlite3`, or the database you selected with `VOCAB_DB` or
     `--db`. It contains review history, due dates, the unanswered prompt, and
     comment revisions. You can also transfer a snapshot made with SQLite's
     backup API.

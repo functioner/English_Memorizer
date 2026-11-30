@@ -53,7 +53,7 @@
 <text class="en" x="500" y="362" text-anchor="middle">local/pronunciations</text>
 <text class="zh" x="500" y="380" text-anchor="middle">IPA, audio links 音标与发音</text>
 <rect class="store" x="85.0" y="460.0" width="250" height="52" rx="8"/>
-<text class="en" x="210" y="482" text-anchor="middle">state/memorizer.sqlite3</text>
+<text class="en" x="210" y="482" text-anchor="middle">state/vocab.sqlite3</text>
 <text class="zh" x="210" y="500" text-anchor="middle">reviews, comments 学习记录</text>
 <rect class="box" x="375.0" y="460.0" width="250" height="52" rx="8"/>
 <text class="en" x="500" y="482" text-anchor="middle">responses.sqlite3</text>

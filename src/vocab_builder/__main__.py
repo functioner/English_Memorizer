@@ -14,7 +14,7 @@ from . import headwords, merriam_webster, pronunciation, providers, store
 from .dataset import DATA, ROOT, key, load, seed, setting, shards, write_lock
 from .schedule import RATINGS
 
-DEFAULT_DB = ROOT / "state" / "memorizer.sqlite3"
+DEFAULT_DB = ROOT / "state" / "vocab.sqlite3"
 
 
 def at_least(minimum):

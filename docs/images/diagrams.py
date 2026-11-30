@@ -156,7 +156,7 @@ def data_locations():
     d.group(60, 304, 600, 270, "Study host only · 仅学习主机")
     d.node(210, 366, w, "local/evidence", "GRE glosses 词表释义")
     d.node(500, 366, w, "local/pronunciations", "IPA, audio links 音标与发音")
-    d.node(210, 486, w, "state/memorizer.sqlite3", "reviews, comments 学习记录", kind="store")
+    d.node(210, 486, w, "state/vocab.sqlite3", "reviews, comments 学习记录", kind="store")
     d.node(500, 486, w, "responses.sqlite3", "quota ledger, fetch only 配额记录")
     for y in (136, 250, 366):
         d.line([(85, y), (30, y)])

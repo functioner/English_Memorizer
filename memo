@@ -1,4 +1,0 @@
-#!/bin/sh
-# Older name for ./vocab, kept so existing setups keep working.
-set -eu
-exec "$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)/vocab" "$@"

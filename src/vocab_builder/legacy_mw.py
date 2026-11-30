@@ -16,6 +16,7 @@ TAG_SIZE = 32
 def derive_keys(keys):
     # EMMW1 used the dictionary and thesaurus keys in this order.
     encoded = json.dumps([keys["collegiate"], keys["thesaurus"]]).encode()
+    # Fixed key-derivation label of the old encrypted format. Changing it makes legacy files unreadable.
     prk = hmac.digest(b"english-memorizer/merriam-webster/v1", encoded, "sha256")
     encryption = hmac.digest(prk, b"encrypt\x01", "sha256")
     authentication = hmac.digest(prk, b"authenticate\x01", "sha256")

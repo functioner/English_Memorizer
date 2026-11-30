@@ -91,7 +91,7 @@ class Workflows(unittest.TestCase):
         dataset.write_shard(default, {"dictionary_key": "default-test-key"})
         custom = mw.directory(self.data) / "keys.json"
         args = parser().parse_args(["--data", str(self.data), "fetch", "collegiate", "--limit", "1"])
-        overrides = {"VOCAB_MW_KEYS": "", "MEMO_MW_KEYS": "", "MW_DICTIONARY_KEY": ""}
+        overrides = {"VOCAB_MW_KEYS": "", "MW_DICTIONARY_KEY": ""}
         with patch.dict("os.environ", overrides), patch.object(mw, "DEFAULT_CONFIG", default), patch.object(
             providers, "urlopen"
         ) as request:
@@ -575,7 +575,7 @@ class MerriamWebsterStorage(unittest.TestCase):
     def test_fetch_credentials_are_independent(self):
         path = self.data / "keys.json"
         path.write_text(json.dumps({"dictionary_key": " d1 ", "thesaurus_key": "YOUR-THESAURUS-KEY"}))
-        clean = {"VOCAB_MW_KEYS": str(path), "MEMO_MW_KEYS": "", "MW_DICTIONARY_KEY": "", "MW_THESAURUS_KEY": ""}
+        clean = {"VOCAB_MW_KEYS": str(path), "MW_DICTIONARY_KEY": "", "MW_THESAURUS_KEY": ""}
         with patch.dict("os.environ", clean):
             self.assertEqual(mw.api_keys(("collegiate",)), {"collegiate": "d1"})
             with self.assertRaisesRegex(ValueError, "MW_THESAURUS_KEY"):
@@ -585,20 +585,17 @@ class MerriamWebsterStorage(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "MW_THESAURUS_KEY"):
                     mw.api_keys(("thesaurus",), path)
 
-    def test_vocab_settings_fall_back_to_older_memo_names(self):
-        with patch.dict("os.environ", {"VOCAB_TZ": "", "MEMO_TZ": "Asia/Shanghai"}):
-            self.assertEqual(dataset.setting("TZ", "UTC"), "Asia/Shanghai")
-            self.assertEqual(parser().parse_args(["stats"]).tz, "Asia/Shanghai")
+    def test_settings_come_from_vocab_environment_variables(self):
         with patch.dict("os.environ", {"VOCAB_TZ": "Europe/Berlin", "MEMO_TZ": "Asia/Shanghai"}):
             self.assertEqual(parser().parse_args(["stats"]).tz, "Europe/Berlin")
-        with patch.dict("os.environ", {"VOCAB_TZ": "", "MEMO_TZ": ""}):
+        with patch.dict("os.environ", {"VOCAB_TZ": "", "MEMO_TZ": "Asia/Shanghai"}):
             self.assertEqual(parser().parse_args(["stats"]).tz, "UTC")
 
     def test_keys_come_from_the_private_asset_repository(self):
         self.assertEqual(mw.DEFAULT_CONFIG, mw.directory(dataset.DATA) / "keys.json")
         private = self.data / "keys.json"
         private.write_text(json.dumps({"dictionary_key": "private-d", "thesaurus_key": "private-t"}))
-        clean = {"VOCAB_MW_KEYS": "", "MEMO_MW_KEYS": "", "MW_DICTIONARY_KEY": "", "MW_THESAURUS_KEY": ""}
+        clean = {"VOCAB_MW_KEYS": "", "MW_DICTIONARY_KEY": "", "MW_THESAURUS_KEY": ""}
         with patch.dict("os.environ", clean), patch.object(mw, "DEFAULT_CONFIG", private):
             self.assertEqual(mw.api_keys(("thesaurus",)), {"thesaurus": "private-t"})
             with patch.dict("os.environ", {"MW_DICTIONARY_KEY": "env-d"}):
