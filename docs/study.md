@@ -3,7 +3,8 @@
 > **中文说明**：用 Codex 或 Claude Code 打开本仓库，说“开始今天的单词复习”即可开始，
 > AI 会全程用中文和你对话。它每次只问一个词，你回答记得、忘了或模糊，它再揭晓释义和
 > 发音，并安排下次复习。说“暂停”暂停，“给我看答案”直接看答案，“其实我不认识 ‹单词›”
-> 更正评分，“今天学得怎么样”查看进度。学习记录只保存在学习主机的 SQLite
+> 更正评分，“今天学得怎么样”查看进度。在 Claude Code 里（包括手机），记得 / 忘了 / 模糊
+> 会以选项弹出，点一下即可作答。学习记录只保存在学习主机的 SQLite
 > 数据库里，也可以通过 Claude Code Remote Control 在手机上学。下文是英文详细说明。
 
 Open this repository in Codex or Claude Code. Both agents follow
@@ -22,6 +23,13 @@ Chinese works too: say **“开始今天的单词复习”** and reply 记得, �
 agent runs the session in Chinese. `./vocab study` also accepts 记得, 忘了, 模糊, and
 更正 ‹rating›.
 The database retains your reviews and any unanswered prompt.
+
+Where the agent's client can show multiple-choice questions, such as Claude Code's
+question dialog, each word arrives with **yes**, **no**, and **unsure** as buttons,
+so you tap a rating instead of typing it. The dialog also has a free-text field for
+“Show me,” “Pause,” a correction, or a comment. The reveal for the previous word
+appears at the top of the next question. Clients without such a dialog ask in plain
+text.
 
 If no study database is ready, the agent builds it from the curated dataset or the
 original GRE glosses. The GRE fallback uses the pinned source files and works without
@@ -80,6 +88,7 @@ on your phone. Detach from tmux with `Ctrl-b` then `d`, then log out of SSH. Fro
 
 - The host must stay on and online. After a reboot or a closed session, repeat
   the steps above.
+- Each word's yes / no / unsure choices appear as buttons you can tap.
 - Permission prompts appear on the phone. For long enrichment batches,
   configure allow rules first so a prompt doesn't stall the batch.
 - Remote Control requires a paid Claude plan and a recent Claude Code

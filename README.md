@@ -166,7 +166,8 @@ Agentic Vocabulary Builder 是一个 GRE 背单词智能体。在 Codex 或 Clau
   主机都可以），学习数据库只放在服务器上。手机、公司电脑、家里电脑都连到同一台服务器，
   进度永远同步，不会因为换设备而丢失。
 - **手机上直接学**：在服务器的 `tmux` 里开着 Claude Code，运行 `/remote-control`，再用手机上的
-  Claude App 打开链接，就能在手机上继续对话式复习。断网或锁屏也不怕，下次打开接着来。
+  Claude App 打开链接，就能在手机上继续对话式复习。记得 / 忘了 / 模糊会以按钮弹出，
+  点一下就能作答，不用打字。断网或锁屏也不怕，下次打开接着来。
 - **电脑上也能连**：Codex 或 Claude Code 可以通过 SSH 使用服务器上的同一个数据库。
 - 需要付费的 Claude 订阅才能使用 Remote Control。
   [手机设置步骤](docs/study.md#study-from-your-phone-with-claude-code-remote-control) ·
@@ -314,7 +315,8 @@ The built-in `/usr/bin/python3` (3.9) and Homebrew's `python3` both work. To cho
 Deploy the repository on your own server, such as any Linux host with Python. The study
 database lives there, so your phone and every computer continue the same progress.
 Keep Claude Code running in `tmux` on the server, start `/remote-control`, and open the
-link in the Claude app to study from your phone during a commute or a break. From a
+link in the Claude app to study from your phone during a commute or a break. Each word
+comes with yes / no / unsure buttons, so a tap is enough. From a
 laptop, Codex or Claude Code can use the same database over SSH. Remote Control needs a
 paid Claude plan.
 [Phone setup](docs/study.md#study-from-your-phone-with-claude-code-remote-control) ·
