@@ -92,18 +92,21 @@ yourself. Read [the study guide](docs/study.md) for host setup and command behav
   related words, pronunciation, or examples until the learner answers or explicitly
   asks to reveal. Use one pending prompt at a time. A resumed session may return the
   same word and token.
-- If your client has a multiple-choice question tool (for example Claude Code's
-  `AskUserQuestion`, which shows tappable options on the phone through Remote
-  Control), ask each card with it so the learner can tap a rating instead of
-  typing it. Make the prompt the question and offer three single-select options in
-  the learner's language: **yes / no / unsure** or **记得 / 忘了 / 模糊**. Give each
-  option a short description of what the rating means, never a hint at the answer.
-  The free-text reply that such tools add carries everything else, such as “Show
-  me,” “Pause,” an amendment, or a comment. Handle it as a typed reply. The
-  dialog can hide text sent before it, so put the brief reveal of the previous
-  card at the start of the next question. Map the chosen option to the rating and
-  check the token as usual. A dismissed or unanswered question is not a rating;
-  keep the prompt pending. Without such a tool, ask in plain text.
+- Use a multiple-choice tool when the client provides one. In Codex, call
+  `request_user_input_async` where available, using one question with the card
+  prompt as its title and three options in the learner's language
+  (**yes / no / unsure** or **记得 / 忘了 / 模糊**). The tool returns before the
+  learner replies. Yield the turn with the card pending and handle the
+  learner's next message as their submission. An initially highlighted option
+  still requires the learner to submit it. In Claude Code, use
+  `AskUserQuestion` with three single-select options. If the tool supports
+  option descriptions, describe the ratings without hinting at the answer.
+- Put the brief reveal of the previous card at the start of the next question
+  when the dialog might hide earlier text. Match a submitted rating to the
+  pending token as usual. A dismissed or unanswered dialog leaves the card
+  pending. Treat free-text actions like “Show me,” “Pause,” corrections, and
+  comments as typed replies. Use plain text if the question tool is unavailable
+  or fails to open.
 - Treat clear equivalents such as “I remember,” “I forgot,” and “partly” as
   yes/no/unsure. If the learner tries a definition without rating their recall, ask
   for their self-rating. “Show me” requests a reveal without a rating. Clarify
