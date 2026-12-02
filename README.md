@@ -160,7 +160,7 @@ Agentic Vocabulary Builder 是一个 GRE 背单词智能体。在 Codex 或 Clau
 
 ## 随时随地用手机学
 
-![手机通过 Claude 或 Codex App 远程连接、电脑通过 SSH 连接同一台服务器；服务器上的智能体从韦氏词典 API 补充词条、重建学习数据库，学习进度可加密备份到 Google Drive](docs/images/remote-study.svg)
+![手机通过 Claude 或 Codex App 远程连接、电脑通过 SSH 连接同一台服务器；服务器上的智能体从韦氏词典 API 补充词条、重建学习数据库，学习进度可加密备份到 Google Drive](docs/images/study-anywhere.svg)
 
 - **一台服务器，多台设备**：把仓库部署到你自己的云服务器（任何能运行 Python 的 Linux
   主机都可以），学习数据库只放在服务器上。手机、公司电脑、家里电脑都连到同一台服务器，
@@ -315,7 +315,7 @@ The built-in `/usr/bin/python3` (3.9) and Homebrew's `python3` both work. To cho
 
 ## Study anywhere from your own server
 
-![Your phone connects through the Claude or Codex app and your laptop over SSH to one server, where the agent enriches entries from the Merriam-Webster API, rebuilds the study database, and runs study; the database can be backed up, encrypted, to Google Drive](docs/images/remote-study.svg)
+![Your phone connects through the Claude or Codex app and your laptop over SSH to one server, where the agent enriches entries from the Merriam-Webster API, rebuilds the study database, and runs study; the database can be backed up, encrypted, to Google Drive](docs/images/study-anywhere.svg)
 
 Deploy the repository on your own server, such as any Linux host with Python. The study
 database lives there, so your phone and every computer continue the same progress.

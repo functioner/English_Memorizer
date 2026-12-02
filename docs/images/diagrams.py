@@ -209,7 +209,7 @@ def remote_study():
     d.text((90, 392), "your own API key\n自备密钥", anchor="middle")
     d.text((695, 392), "optional · 可选", anchor="middle")
     d.text((390, 445), "Pick up where you left off on any device · 换设备也能接着学", anchor="middle")
-    d.save("remote-study.svg")
+    d.save("study-anywhere.svg")
 
 if __name__ == "__main__":
     pipeline()
