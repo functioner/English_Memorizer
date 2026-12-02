@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 400" width="680" height="400" role="img" aria-labelledby="t d">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 470" width="780" height="470" role="img" aria-labelledby="t d">
 <title id="t">Study anywhere from one server</title>
-<desc id="d">The tool runs on your own server, which keeps the study database. From a phone, the Claude app connects to Claude Code on the server through Remote Control. From a laptop, Codex or Claude Code connects over SSH. Every device continues the same study progress.</desc>
+<desc id="d">The tool runs on your own server. From a phone, the Claude or Codex app connects to the agent on the server through remote control; from a laptop, Codex or Claude Code connects over SSH. The agent fetches entries from the Merriam-Webster API with your own key, curates them into dictionary data, rebuilds the study database, and runs study on it. The study database can be backed up, encrypted, to Google Drive. Every device continues the same progress.</desc>
 <style>
   .bg { fill: #ffffff; }
   .box { fill: #f4f7fb; stroke: #257de0; stroke-width: 1.5; }
@@ -24,27 +24,51 @@
     .edge { stroke: #9c9c9c; } .head { fill: #9c9c9c; }
   }
 </style>
-<rect class="bg" width="680" height="400" rx="10"/>
-<rect class="box" x="50.0" y="34.0" width="240" height="52" rx="8"/>
-<text class="en" x="170" y="56" text-anchor="middle">Phone: Claude app</text>
-<text class="zh" x="170" y="74" text-anchor="middle">手机：Claude App</text>
-<rect class="box" x="390.0" y="34.0" width="240" height="52" rx="8"/>
-<text class="en" x="510" y="56" text-anchor="middle">Laptop: Codex, Claude Code</text>
-<text class="zh" x="510" y="74" text-anchor="middle">电脑：Codex、Claude Code</text>
-<rect class="group" x="150" y="150" width="380" height="180" rx="10"/><text class="gtitle" x="162" y="168">Your server · 你的服务器</text>
-<rect class="box" x="190.0" y="184.0" width="300" height="52" rx="8"/>
-<text class="en" x="340" y="206" text-anchor="middle">Claude Code in tmux</text>
-<text class="zh" x="340" y="224" text-anchor="middle">常驻的 AI 智能体</text>
-<rect class="store" x="190.0" y="264.0" width="300" height="52" rx="8"/>
-<text class="en" x="340" y="286" text-anchor="middle">One study database</text>
-<text class="zh" x="340" y="304" text-anchor="middle">同一份学习进度</text>
-<path class="edge" d="M170,86 L170,120 L260,120 L260,184"/>
-<path class="head" d="M260,184 L264.5,175.0 L255.5,175.0 Z"/>
-<text class="lab" x="60" y="116" text-anchor="start">Remote Control</text>
-<path class="edge" d="M510,86 L510,120 L420,120 L420,184"/>
-<path class="head" d="M420,184 L424.5,175.0 L415.5,175.0 Z"/>
-<text class="lab" x="520" y="116" text-anchor="start">SSH</text>
-<path class="edge" d="M340,236 L340,264"/>
-<path class="head" d="M340,264 L344.5,255.0 L335.5,255.0 Z"/>
-<text class="lab" x="340" y="370" text-anchor="middle">Pick up where you left off on any device · 换设备也能接着学</text>
+<rect class="bg" width="780" height="470" rx="10"/>
+<rect class="box" x="190.0" y="34.0" width="220" height="52" rx="8"/>
+<text class="en" x="300" y="56" text-anchor="middle">Phone: Claude, Codex apps</text>
+<text class="zh" x="300" y="74" text-anchor="middle">手机：Claude / Codex App</text>
+<rect class="box" x="450.0" y="34.0" width="220" height="52" rx="8"/>
+<text class="en" x="560" y="56" text-anchor="middle">Laptop: Codex, Claude Code</text>
+<text class="zh" x="560" y="74" text-anchor="middle">电脑：Codex、Claude Code</text>
+<rect class="group" x="200" y="150" width="390" height="260" rx="10"/><text class="gtitle" x="212" y="168">Your server · 你的服务器</text>
+<rect class="box" x="230.0" y="199.0" width="320" height="52" rx="8"/>
+<text class="en" x="390" y="221" text-anchor="middle">Claude Code or Codex in tmux</text>
+<text class="zh" x="390" y="239" text-anchor="middle">常驻的 AI 智能体</text>
+<rect class="box" x="210.0" y="319.0" width="150" height="52" rx="8"/>
+<text class="en" x="285" y="341" text-anchor="middle">MW dictionary data</text>
+<text class="zh" x="285" y="359" text-anchor="middle">韦氏词典数据</text>
+<rect class="store" x="420.0" y="319.0" width="150" height="52" rx="8"/>
+<text class="en" x="495" y="341" text-anchor="middle">Study database</text>
+<text class="zh" x="495" y="359" text-anchor="middle">学习进度</text>
+<rect class="box" x="10.0" y="319.0" width="160" height="52" rx="8"/>
+<text class="en" x="90" y="341" text-anchor="middle">Merriam-Webster API</text>
+<text class="zh" x="90" y="359" text-anchor="middle">韦氏词典服务器</text>
+<rect class="box" x="620.0" y="319.0" width="150" height="52" rx="8"/>
+<text class="en" x="695" y="341" text-anchor="middle">Google Drive</text>
+<text class="zh" x="695" y="359" text-anchor="middle">加密备份</text>
+<path class="edge" d="M380,86 L380,199"/>
+<path class="head" d="M380,199 L384.5,190.0 L375.5,190.0 Z"/>
+<text class="lab" x="388" y="140" text-anchor="start">Remote Control</text>
+<path class="edge" d="M500,86 L500,199"/>
+<path class="head" d="M500,199 L504.5,190.0 L495.5,190.0 Z"/>
+<text class="lab" x="508" y="140" text-anchor="start">SSH</text>
+<path class="edge" d="M285,251 L285,319"/>
+<path class="head" d="M285,319 L289.5,310.0 L280.5,310.0 Z"/>
+<text class="lab" x="293" y="289" text-anchor="start">fetch · curate</text>
+<path class="edge" d="M495,251 L495,319"/>
+<path class="head" d="M495,319 L499.5,310.0 L490.5,310.0 Z"/>
+<text class="lab" x="503" y="289" text-anchor="start">study</text>
+<path class="edge" d="M170,345 L210,345"/>
+<path class="head" d="M210,345 L201.0,340.5 L201.0,349.5 Z"/>
+<path class="edge" d="M360,345 L420,345"/>
+<path class="head" d="M420,345 L411.0,340.5 L411.0,349.5 Z"/>
+<text class="lab" x="390" y="337" text-anchor="middle">rebuild</text>
+<path class="edge dash" d="M570,345 L620,345"/>
+<path class="head" d="M620,345 L611.0,340.5 L611.0,349.5 Z"/>
+<text class="lab" x="595" y="337" text-anchor="middle">backup</text>
+<text class="lab" x="90" y="392" text-anchor="middle">your own API key</text>
+<text class="lab" x="90" y="408" text-anchor="middle">自备密钥</text>
+<text class="lab" x="695" y="392" text-anchor="middle">optional · 可选</text>
+<text class="lab" x="390" y="445" text-anchor="middle">Pick up where you left off on any device · 换设备也能接着学</text>
 </svg>

@@ -160,7 +160,7 @@ Agentic Vocabulary Builder 是一个 GRE 背单词智能体。在 Codex 或 Clau
 
 ## 随时随地用手机学
 
-![手机通过 Claude App 远程连接、电脑通过 SSH 连接同一台服务器，共用一份学习进度](docs/images/remote-study.svg)
+![手机通过 Claude 或 Codex App 远程连接、电脑通过 SSH 连接同一台服务器；服务器上的智能体从韦氏词典 API 补充词条、重建学习数据库，学习进度可加密备份到 Google Drive](docs/images/remote-study.svg)
 
 - **一台服务器，多台设备**：把仓库部署到你自己的云服务器（任何能运行 Python 的 Linux
   主机都可以），学习数据库只放在服务器上。手机、公司电脑、家里电脑都连到同一台服务器，
@@ -169,7 +169,11 @@ Agentic Vocabulary Builder 是一个 GRE 背单词智能体。在 Codex 或 Clau
   Claude App 打开链接，就能在手机上继续对话式复习。记得 / 忘了 / 模糊会以按钮弹出，
   点一下就能作答，不用打字。断网或锁屏也不怕，下次打开接着来。
 - **电脑上也能连**：Codex 或 Claude Code 可以通过 SSH 使用服务器上的同一个数据库。
-  Codex 客户端支持选择题弹窗时，也可以点选评分并提交。
+  Codex 客户端支持选择题弹窗时，也可以点选评分并提交。手机上的 Codex App 也能远程连接服务器上的智能体。
+- **词典补充也在服务器上跑**：让智能体用你自己的韦氏词典 API 密钥分批抓取、整理词条，
+  再重建学习数据库，新释义直接进入复习，不影响已有进度。
+- **备份**：学习记录是唯一无法重建的数据，可以用 rclone 每晚把它加密备份到 Google Drive
+  等云盘（可选）。
 - 需要付费的 Claude 订阅才能使用 Remote Control。
   [手机设置步骤](docs/study.md#study-from-your-phone-with-claude-code-remote-control) ·
   [远程服务器设置](docs/study.md#use-the-same-database-from-a-remote-host)
@@ -311,7 +315,7 @@ The built-in `/usr/bin/python3` (3.9) and Homebrew's `python3` both work. To cho
 
 ## Study anywhere from your own server
 
-![Your phone connects through the Claude app's Remote Control and your laptop over SSH, both to one server that keeps a single study database](docs/images/remote-study.svg)
+![Your phone connects through the Claude or Codex app and your laptop over SSH to one server, where the agent enriches entries from the Merriam-Webster API, rebuilds the study database, and runs study; the database can be backed up, encrypted, to Google Drive](docs/images/remote-study.svg)
 
 Deploy the repository on your own server, such as any Linux host with Python. The study
 database lives there, so your phone and every computer continue the same progress.
@@ -319,7 +323,13 @@ Keep Claude Code running in `tmux` on the server, start `/remote-control`, and o
 link in the Claude app to study from your phone during a commute or a break. Each word
 comes with yes / no / unsure choices. From a laptop, Codex or Claude Code can use
 the same database over SSH. Codex clients with a question dialog also support
-tappable ratings. Claude Remote Control needs a paid Claude plan.
+tappable ratings, and the Codex phone app can connect to the agent on the server
+remotely. Claude Remote Control needs a paid Claude plan.
+
+Enrichment runs on the server too: the agent fetches Merriam-Webster entries with your
+own key, curates them, and rebuilds the study database without touching your progress.
+The study database is the one thing you can't regenerate, so consider an encrypted
+nightly backup to Google Drive or similar with rclone.
 [Phone setup](docs/study.md#study-from-your-phone-with-claude-code-remote-control) ·
 [Remote host setup](docs/study.md#use-the-same-database-from-a-remote-host)
 

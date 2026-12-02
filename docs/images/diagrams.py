@@ -185,21 +185,31 @@ def custom_list():
 
 
 def remote_study():
-    d = Diagram(680, 400, "Study anywhere from one server",
-                "The tool runs on your own server, which keeps the study database. From a phone, the Claude app "
-                "connects to Claude Code on the server through Remote Control. From a laptop, Codex or Claude Code "
-                "connects over SSH. Every device continues the same study progress.")
-    d.node(170, 60, 240, "Phone: Claude app", "手机：Claude App")
-    d.node(510, 60, 240, "Laptop: Codex, Claude Code", "电脑：Codex、Claude Code")
-    d.group(150, 150, 380, 180, "Your server · 你的服务器")
-    d.node(340, 210, 300, "Claude Code in tmux", "常驻的 AI 智能体")
-    d.node(340, 290, 300, "One study database", "同一份学习进度", kind="store")
-    d.edge([(170, 86), (170, 120), (260, 120), (260, 184)], "Remote Control", (60, 116))
-    d.edge([(510, 86), (510, 120), (420, 120), (420, 184)], "SSH", (520, 116))
-    d.edge([(340, 236), (340, 264)])
-    d.text((340, 370), "Pick up where you left off on any device · 换设备也能接着学", anchor="middle")
+    d = Diagram(780, 470, "Study anywhere from one server",
+                "The tool runs on your own server. From a phone, the Claude or Codex app connects to the agent "
+                "on the server through remote control; from a laptop, Codex or Claude Code connects over SSH. "
+                "The agent fetches entries from the Merriam-Webster API with your own key, curates them into "
+                "dictionary data, rebuilds the study database, and runs study on it. The study database can be "
+                "backed up, encrypted, to Google Drive. Every device continues the same progress.")
+    d.node(300, 60, 220, "Phone: Claude, Codex apps", "手机：Claude / Codex App")
+    d.node(560, 60, 220, "Laptop: Codex, Claude Code", "电脑：Codex、Claude Code")
+    d.group(200, 150, 390, 260, "Your server · 你的服务器")
+    d.node(390, 225, 320, "Claude Code or Codex in tmux", "常驻的 AI 智能体")
+    d.node(285, 345, 150, "MW dictionary data", "韦氏词典数据")
+    d.node(495, 345, 150, "Study database", "学习进度", kind="store")
+    d.node(90, 345, 160, "Merriam-Webster API", "韦氏词典服务器")
+    d.node(695, 345, 150, "Google Drive", "加密备份")
+    d.edge([(380, 86), (380, 199)], "Remote Control", (388, 140))
+    d.edge([(500, 86), (500, 199)], "SSH", (508, 140))
+    d.edge([(285, 251), (285, 319)], "fetch · curate", (293, 289))
+    d.edge([(495, 251), (495, 319)], "study", (503, 289))
+    d.edge([(170, 345), (210, 345)])
+    d.edge([(360, 345), (420, 345)], "rebuild", (390, 337), anchor="middle")
+    d.edge([(570, 345), (620, 345)], "backup", (595, 337), anchor="middle", dashed=True)
+    d.text((90, 392), "your own API key\n自备密钥", anchor="middle")
+    d.text((695, 392), "optional · 可选", anchor="middle")
+    d.text((390, 445), "Pick up where you left off on any device · 换设备也能接着学", anchor="middle")
     d.save("remote-study.svg")
-
 
 if __name__ == "__main__":
     pipeline()
