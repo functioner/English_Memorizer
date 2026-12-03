@@ -70,6 +70,12 @@ def key(text):
     return unicodedata.normalize("NFC", " ".join(text.split())).casefold()
 
 
+def plain(text):
+    """Drop diacritics: Merriam-Webster ids and stems spell blasé as blase."""
+    return unicodedata.normalize(
+        "NFC", "".join(c for c in unicodedata.normalize("NFKD", text) if not unicodedata.combining(c)))
+
+
 def dump(value):
     return json.dumps(value, ensure_ascii=False, allow_nan=False)
 

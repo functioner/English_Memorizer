@@ -173,6 +173,23 @@ class Workflows(unittest.TestCase):
         self.assertIn('\n  "abate"', shard.read_text())
         self.assertEqual(dataset.load(shard)[self.word]["meanings"][0]["definition"], "make less intense")
 
+    def test_accented_headwords_query_merriam_webster_without_diacritics(self):
+        entry = {"meta": {"id": "blase", "stems": ["blase"]}, "hwi": {"hw": "bla*sé"}, "fl": "adjective",
+                 "def": [{"sseq": [[["sense", {"dt": [["text", "{bc}bored"]]}]]]}]}
+        with closing(providers.connect_cache(self.data / "cache.sqlite3")) as db, patch.dict(
+            "os.environ", {"MW_DICTIONARY_KEY": "dictionary-test-key", "MW_THESAURUS_KEY": ""}
+        ), patch("vocab_builder.providers.urlopen") as request:
+            request.return_value.__enter__.return_value.read.return_value = json.dumps([entry])
+            providers.fetch(db, "collegiate", ["blasé"], 1, 1)
+            self.assertIn("/collegiate/json/blase?", request.call_args[0][0].full_url)
+            lookup, body = providers.response_for(db, "collegiate", "blasé")
+        self.assertEqual(lookup, "blase")
+        self.assertTrue(providers.mw_candidates(body, lookup))
+        self.assertTrue(providers.mw_candidates(body, "blasé"))
+        cliche = {**entry, "meta": {"id": "cliche", "stems": ["cliche"]}, "hwi": {"hw": "cli*ché"},
+                  "uros": [{"ure": "cli*ché", "fl": "adjective"}]}
+        self.assertTrue(providers.mw_candidates([cliche], "cliché"))
+
     def test_quota_and_resume_count_failed_requests(self):
         error = HTTPError("https://example.invalid", 429, "quota", {}, None)
         with closing(providers.connect_cache(self.data / "cache.sqlite3")) as db, patch.dict(

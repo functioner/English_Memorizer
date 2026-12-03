@@ -11,7 +11,7 @@ from urllib.parse import quote, urlencode
 from urllib.request import Request, urlopen
 
 from . import merriam_webster as mw
-from .dataset import (bucket, dump, https_context, key, load, merge_shards, network_error,
+from .dataset import (bucket, dump, https_context, key, load, merge_shards, network_error, plain,
                       shard_paths, shards, source_refs, wordlist_refs, write_shard)
 
 PROVIDERS = ("collegiate", "thesaurus", "en-gb", "en-us")
@@ -143,6 +143,8 @@ def fetch(db, provider, words, limit, daily_limit, query=None, refresh=False, de
             break
         report["attempted"] += 1
         lookup = query or word
+        if provider in MW_PROVIDERS:
+            lookup = plain(lookup)  # the API misses accented spellings such as blasé
         if provider.startswith("en-"):
             url = base + "?" + urlencode({"q": lookup, "fields": "pronunciations"})
         else:
@@ -228,7 +230,7 @@ def ids(entry, kind, num, definition):
 
 def mw_candidates(body, lookup):
     result = {}
-    lookup_key = key(lookup)
+    lookup_key = plain(key(lookup))
     for entry in body or []:
         if not isinstance(entry, dict):
             continue
@@ -238,11 +240,12 @@ def mw_candidates(body, lookup):
             continue
         headword = entry.get("hwi", {}).get("hw", "").replace("*", "")
         runs = [run for run in entry.get("dros", [])
-                if key(run.get("drp", "")) == lookup_key
-                or lookup_key in {key(v["va"]) for v in run.get("vrs", []) if "va" in v}]
-        accepted = [ident.split(":")[0], headword, *meta.get("stems", [])]
-        undefined = {key(run["ure"].replace("*", "")) for run in entry.get("uros", []) if "ure" in run}
-        if not runs and lookup_key in {key(value) for value in accepted} - undefined:
+                if plain(key(run.get("drp", ""))) == lookup_key
+                or lookup_key in {plain(key(v["va"])) for v in run.get("vrs", []) if "va" in v}]
+        own = {plain(key(value)) for value in (ident.split(":")[0], headword)}
+        undefined = {plain(key(run["ure"].replace("*", ""))) for run in entry.get("uros", []) if "ure" in run}
+        stems = {plain(key(value)) for value in meta.get("stems", [])} - undefined
+        if not runs and lookup_key in own | stems:
             runs = [entry]
         for block in runs:
             entry_id = ident if block is entry else f"{ident}/{block['drp']}"
