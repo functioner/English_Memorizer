@@ -185,6 +185,8 @@ Agentic Vocabulary Builder 是一个 GRE 背单词智能体。在 Codex 或 Clau
   并建立一个独立的学习数据库，GRE 的学习进度互不影响。音标和真人发音同样可以自动导入。
 - **加新词、加新词源**：零散的新词可以放进你自己的词表。想给 GRE 词库增加一个公开词表，
   需要为它写一个导入器并登记来源和校验值，这样每个词都能追溯到原始出处。
+- **AI 自动纠正拼写错误**：公开词表难免有错字（如 conflagaration）。说“检查这批词的拼写错误”，
+  AI 会对照 GRE 释义和韦氏词典的拼写建议提出更正，经韦氏词典确认后才记录，并附上词典链接。
 - **你的反馈会被记住**：评错了随时更正，复习计划会重新计算；易混词、记忆技巧可以记成
   笔记，下次揭晓答案时提醒你；发现释义不全或有错，告诉 AI，它会在整理词库时修正，
   修正后所有人的卡片都会变好。
@@ -347,6 +349,12 @@ same way. [Use your own word list](docs/dataset.md#use-your-own-word-list)
 list to the GRE dataset, write an importer for it and record its pinned revision and
 checksum, so every word keeps a reference to its original row.
 [Add a source to the GRE dataset](docs/dataset.md#add-a-source-to-the-gre-dataset)
+
+**Typos fixed by the agent, verified by the dictionary.** Published lists contain typos
+such as `conflagaration`. Ask the agent to check a batch for typos. It proposes
+spellings from the GRE glosses and Merriam-Webster's suggestions, and the tool records
+a correction only after Merriam-Webster confirms the spelling, with a dictionary link.
+[Typo audit](docs/dataset.md#typo-audit-with-the-agent)
 
 **Your feedback is kept and used.**
 - *Correct a rating* when you realize you didn't know a word, or did. The schedule is

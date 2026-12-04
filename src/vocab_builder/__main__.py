@@ -10,7 +10,7 @@ from contextlib import closing
 from pathlib import Path
 from zoneinfo import ZoneInfoNotFoundError
 
-from . import headwords, merriam_webster, pronunciation, providers, store
+from . import headwords, merriam_webster, pronunciation, providers, store, typos
 from .dataset import DATA, ROOT, key, load, seed, setting, shards, write_lock
 from .schedule import RATINGS
 
@@ -54,6 +54,15 @@ def parser():
     action.add_argument("word")
     action.add_argument("kind", choices=(*headwords.KINDS, "reset"))
     action.add_argument("--to", metavar="HEADWORD")
+    action.add_argument("--reason")
+    action = actions.add_parser("suspects", help="list possible typos from cached dictionary misses")
+    action.add_argument("word", nargs="?")
+    action.add_argument("--limit", type=at_least(1))
+    action = actions.add_parser("verify", help="check a proposed spelling against Merriam-Webster")
+    action.add_argument("word")
+    action.add_argument("--to", metavar="HEADWORD", required=True)
+    action.add_argument("--fetch", action="store_true", help="spend one Collegiate request if it isn't cached")
+    action.add_argument("--apply", choices=typos.KINDS, help="record the decision once Merriam-Webster has senses")
     action.add_argument("--reason")
 
     cmd = commands.add_parser("fetch", help="fetch one licensed provider in a resumable batch")
@@ -281,8 +290,21 @@ def execute(args):
         if args.headword_action == "set":
             with write_lock(args.data):
                 return headwords.write_decision(args.data, args.word, args.kind, args.to, args.reason)
-        result = headwords.scan(args.data, args.word, args.include_reviewed)
         cache = args.data / "local" / "responses.sqlite3"
+        if args.headword_action in ("suspects", "verify"):
+            with write_lock(args.data), closing(providers.connect_cache(cache)) as db:
+                if args.headword_action == "verify" and args.fetch:
+                    merriam_webster.require_checkout(args.data)
+                    providers.backup_mw(db, args.data)
+                providers.load_mw_archive(db, args.data, "collegiate")
+                if args.headword_action == "suspects":
+                    return typos.suspects(db, args.data, args.limit, args.word)
+                if args.apply:
+                    return typos.apply(db, args.data, args.word, args.to, args.apply, args.reason, args.fetch)
+                if args.reason is not None:
+                    raise ValueError("--reason is used with --apply")
+                return typos.verify(db, args.data, args.word, args.to, args.fetch)
+        result = headwords.scan(args.data, args.word, args.include_reviewed)
         if args.cached:
             with write_lock(args.data), closing(providers.connect_cache(cache)) as db:
                 providers.load_mw_archive(db, args.data, "collegiate")

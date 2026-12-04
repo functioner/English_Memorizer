@@ -190,6 +190,40 @@ class Workflows(unittest.TestCase):
                   "uros": [{"ure": "cli*ché", "fl": "adjective"}]}
         self.assertTrue(providers.mw_candidates([cliche], "cliché"))
 
+    def test_typo_audit_lists_suspects_and_records_only_verified_corrections(self):
+        self.words["abtae"] = {**self.words["abate"], "sources": {"gre3000": [3]}}
+        dataset.write_shard(self.data / "words" / "a.json", self.words)
+        dataset.write_shard(mw.directory(self.data) / "responses" / "collegiate" / "a.json", {
+            "abate": {"query": "abate", "body": [mw_entry("abate", ["reduce in intensity"])]},
+            "abtae": {"query": "abtae", "body": ["abate", "abated"]},
+        })
+        run = lambda *argv: execute(parser().parse_args(["--data", str(self.data), "headwords", *argv]))
+        found = run("suspects")["suspects"]
+        self.assertEqual([(s["word"], s["dictionary_suggestions"][0], s["list_neighbors"]) for s in found],
+                         [("abtae", "abate", ["abate"])])
+
+        checked = run("verify", "abtae", "--to", "abate")
+        self.assertTrue(checked["verified"] and checked["suggested_by_dictionary"])
+        self.assertFalse(headwords.read_rules(self.data))
+        with self.assertRaisesRegex(ValueError, "Add --fetch"):
+            run("verify", "abtae", "--to", "abait", "--apply", "correction", "--reason", "Test")
+
+        with patch.dict("os.environ", {"MW_DICTIONARY_KEY": "dictionary-test-key"}), patch.object(
+            providers, "urlopen"
+        ) as request:
+            request.return_value.__enter__.return_value.read.return_value = '["abate"]'
+            with self.assertRaisesRegex(ValueError, "no senses for 'abait'$"):
+                run("verify", "abtae", "--to", "abait", "--fetch", "--apply", "correction", "--reason", "Test")
+            self.assertEqual(request.call_count, 1)
+        self.assertFalse(headwords.read_rules(self.data))
+
+        applied = run("verify", "abtae", "--to", "abate", "--apply", "variant", "--reason", "Same gloss.")
+        rule = headwords.read_rules(self.data)["abtae"]
+        self.assertEqual((rule["kind"], rule["target"]), ("variant", "abate"))
+        self.assertIn("merriam-webster.com/dictionary/abate", rule["reason"])
+        self.assertEqual(applied["decision"]["study_headwords"], 2)
+        self.assertEqual(run("suspects")["count"], 0)
+
     def test_quota_and_resume_count_failed_requests(self):
         error = HTTPError("https://example.invalid", 429, "quota", {}, None)
         with closing(providers.connect_cache(self.data / "cache.sqlite3")) as db, patch.dict(

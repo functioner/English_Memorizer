@@ -6,6 +6,10 @@
 > 配额限制抓取约 1,000 个词条，再把义项与 GRE 释义逐条对齐，重建数据库后学习卡片随之
 > 更新，学习进度不受影响。韦氏数据和 API 密钥存放在私有子模块中，不公开。
 >
+> 词表里有拼写错误（如 conflagaration）？对 AI 说“检查这批词的拼写错误”，它会根据 GRE
+> 释义和韦氏词典的拼写建议提出更正，再用韦氏词典确认正确拼写确实存在、词义吻合后才记录，
+> 并附上词典链接。
+>
 > ⚠️ 想自己抓取韦氏数据，需要到 [dictionaryapi.com](https://dictionaryapi.com/) 申请自己的
 > API 密钥，并遵守[韦氏 API 使用条款](https://dictionaryapi.com/info/terms-of-service)：仅限
 > 非商业用途，遵守每日配额，自动批量查询需事先获得书面许可，存储和使用权限请向韦氏确认，
@@ -105,6 +109,36 @@ dictionary miss or similar spelling is a lead. For example, the GRE rows for
 | `reset` | Remove the decision and make the original eligible for review again |
 
 For example, `./vocab headwords set 'gloss-over' correction --to 'gloss over' --reason 'The two source rows describe the phrasal verb'` records the rationale. A target may be a verified correction absent from the original lists. A canonical target must be active and cannot have an onward alias.
+
+### Typo audit with the agent
+
+Ask **“Check this batch for typos and fix them”** (or “检查这批词的拼写错误”). The agent
+acts as the language model: the tool gathers evidence and checks Merriam-Webster, and
+the agent judges spelling and meaning. No separate LLM API or key is needed.
+
+```sh
+./vocab headwords suspects --limit 20      # cached misses with glosses and leads
+./vocab headwords verify conflagaration --to conflagration
+./vocab headwords verify conflagaration --to conflagration --fetch \
+  --apply correction --reason 'Both GRE rows gloss a large fire'
+```
+
+1. `suspects` lists undecided headwords whose cached Collegiate lookup has no
+   matching senses. Each one shows its GRE glosses, Merriam-Webster's spelling
+   suggestions, the entries it returned, and GRE headwords one edit away.
+2. The agent decides whether each word is a typo, a variant, a derived form, or a
+   genuine rare word, and proposes a spelling for typos and variants.
+3. `verify` shows the proposed spelling's Collegiate senses next to the GRE glosses
+   and whether Merriam-Webster itself suggested it. `--fetch` spends one Collegiate
+   request when the spelling isn't cached yet, against the same daily quota.
+4. `--apply correction` (or `variant`) records the decision only when
+   Merriam-Webster has senses for the proposed spelling. It adds the dictionary link
+   to the reason. Use `variant` when the target is already a GRE headword with the
+   same meaning, so both rows share one card.
+
+Rare words such as `acarpous` stay as they are. Leave a suspect alone when the
+glosses and the dictionary disagree or no gloss is available to compare. Decisions
+land in `data/English/headwords.json`. Rebuild the study database afterwards.
 
 New provider batches target the canonical keys. `candidates` shows all merged
 source rows, previous decisions, and available cached variant senses. Existing
