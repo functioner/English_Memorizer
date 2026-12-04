@@ -39,6 +39,10 @@
     "reason": "British spelling; the gloss 'be incumbent upon' matches behoove 'to be necessary, proper'. Verified: https://www.merriam-webster.com/dictionary/behoove",
     "target": "behoove"
   },
+  "birdle": {
+    "kind": "keep",
+    "reason": "The learner confirmed birdle is a word as listed; birdlife is not the intended correction. Merriam-Webster's Collegiate has no entry for it."
+  },
   "by-law": {
     "kind": "variant",
     "reason": "By-law is a valid alternate spelling of bylaw, 'a rule adopted by an organization'. Verified: https://www.merriam-webster.com/dictionary/bylaw",
@@ -53,6 +57,11 @@
     "kind": "correction",
     "reason": "Missing apostrophe; Merriam-Webster spells the whip cat-o'-nine-tails. Verified: https://www.merriam-webster.com/dictionary/cat-o'-nine-tails",
     "target": "cat-o'-nine-tails"
+  },
+  "ceberation": {
+    "kind": "correction",
+    "reason": "Learner-confirmed misspelling of cerebration; the GRE gloss 'thought' matches cerebration, the act of thinking, which Merriam-Webster lists under cerebrate: https://www.merriam-webster.com/dictionary/cerebrate",
+    "target": "cerebration"
   },
   "chekered": {
     "kind": "correction",
