@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 590" width="680" height="590" role="img" aria-labelledby="t d">
 <title id="t">Where each kind of data lives</title>
-<desc id="d">The Merriam-Webster API fills raw lookups in the private submodule, and curation writes curated senses beside them. The public repository holds headwords, source references, and spelling decisions. GRE glosses, pronunciations, the quota ledger, and the study database stay on the study host. Build reads curated senses, the public word files, GRE glosses, and pronunciations into the study database.</desc>
+<desc id="d">The Merriam-Webster API fills raw lookups in the private submodule, and curation writes curated senses beside them. The typo audit checks raw lookups and records spelling decisions in the public repository, which holds headwords, source references, and those decisions. GRE glosses, pronunciations, the quota ledger, and the study database stay on the study host. Build reads curated senses, the public word files, GRE glosses, and pronunciations into the study database.</desc>
 <style>
   .bg { fill: #ffffff; }
   .box { fill: #f4f7fb; stroke: #257de0; stroke-width: 1.5; }
@@ -41,6 +41,9 @@
 <path class="edge" d="M375,136 L335,136"/>
 <path class="head" d="M335,136 L344.0,140.5 L344.0,131.5 Z"/>
 <text class="lab" x="355" y="126" text-anchor="middle">curate</text>
+<path class="edge" d="M590,162 L590,250 L487,250"/>
+<path class="head" d="M487,250 L496.0,254.5 L496.0,245.5 Z"/>
+<text class="lab" x="598" y="214" text-anchor="start">audit 纠错</text>
 <rect class="group" x="60" y="196" width="600" height="92" rx="10"/><text class="gtitle" x="72" y="214">Public repo · 公开仓库</text>
 <rect class="box" x="85.0" y="224.0" width="400" height="52" rx="8"/>
 <text class="en" x="285" y="246" text-anchor="middle">words/ · headwords.json</text>

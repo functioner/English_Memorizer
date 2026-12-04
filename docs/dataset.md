@@ -1,9 +1,9 @@
 # Dataset construction
 
 > **中文说明**：词表来自 7 个公开 GRE 词表（再要你命3000、张红岩《GRE 词以类记》、
-> Magoosh、佛脚词表、Xatta-Trone 和两份 Barron’s），合并去重后得到 12,070 个词头，
-> 每条原始记录都保留出处。韦氏词典数据按“抓取 → 对齐 → 重建”逐步加入：每天受 API
-> 配额限制抓取约 1,000 个词条，再把义项与 GRE 释义逐条对齐，重建数据库后学习卡片随之
+> Magoosh、佛脚词表、Xatta-Trone 和两份 Barron’s），合并去重后得到约 12,000 个词头，
+> 每条原始记录都保留出处。韦氏词典数据按“抓取 → 纠错 → 对齐 → 重建”逐步加入：每天受 API
+> 配额限制抓取约 1,000 个词条，由 AI 检查并纠正拼写错误，再把义项与 GRE 释义逐条对齐，重建数据库后学习卡片随之
 > 更新，学习进度不受影响。韦氏数据和 API 密钥存放在私有子模块中，不公开。
 >
 > 词表里有拼写错误（如 conflagaration）？对 AI 说“检查这批词的拼写错误”，它会根据 GRE
@@ -81,8 +81,10 @@ same SQLite database preserves review dates, comments, and pending prompts.
 The original word shards and manifest remain the record of the pinned sources.
 [Headword decisions](../data/English/headwords.json) are a separate, versioned list
 keyed by original spelling. Initial decisions consolidate five duplicate cards
-into `ad-lib`, `cliché`, `gloss over`, `hard-bitten`, and `pretense`. That leaves
-12,070 study headwords and preserves every source record.
+into `ad-lib`, `cliché`, `gloss over`, `hard-bitten`, and `pretense`. The
+[typo audit](#typo-audit-with-the-agent) adds corrections such as `conflagaration` →
+`conflagration`. On 2026-12-04, after the first audit, that left 12,057 study
+headwords. Every source record is preserved.
 
 Ask the agent (Codex or Claude Code) **“Review questionable headwords before enrichment”** or **“Check the
 dictionary misses from this batch.”** It can also investigate a particular word.
@@ -133,8 +135,9 @@ the agent judges spelling and meaning. No separate LLM API or key is needed.
    request when the spelling isn't cached yet, against the same daily quota.
 4. `--apply correction` (or `variant`) records the decision only when
    Merriam-Webster has senses for the proposed spelling. It adds the dictionary link
-   to the reason. Use `variant` when the target is already a GRE headword with the
-   same meaning, so both rows share one card.
+   to the reason. Use `correction` for a misspelling, even when the right spelling is
+   already a GRE headword (both rows then share its card), and `variant` only for a
+   valid alternate spelling such as `demeanour`, which the card then displays.
 
 Rare words such as `acarpous` stay as they are. Leave a suspect alone when the
 glosses and the dictionary disagree or no gloss is available to compare. Decisions
@@ -157,23 +160,28 @@ canonical card.
 
 ## From dictionary fetch to study
 
-Enrichment reaches the study queue in four steps. You can start studying before
+Enrichment reaches the study queue in five steps. You can start studying before
 enrichment finishes. Rebuilding the same database keeps reviews, due dates,
 comments, and an unanswered prompt.
 
 | Step | Command | What changes |
 | --- | --- | --- |
 | 1. Fetch | `./vocab fetch collegiate` and `./vocab fetch thesaurus` | Raw responses are saved to the private submodule. Study is unchanged. |
-| 2. Curate | `./vocab candidates --pending 20`, then `./vocab curate decisions.json` | Senses that match the GRE meanings are written to the curated shards. |
-| 3. Rebuild | `./vocab build --source-fallback` (or `./vocab build` for curated entries only) | The study database loads the curated shards and keeps progress. |
-| 4. Study | “Start my daily vocabulary review” or `./vocab study` | Curated words show dictionary senses. Words without curation keep their GRE glosses. |
+| 2. Audit | `./vocab headwords suspects`, then `./vocab headwords verify WORD --to SPELLING --apply correction` | Typos are corrected after Merriam-Webster confirms the spelling. Decisions go to `headwords.json`. |
+| 3. Curate | `./vocab candidates --pending 20`, then `./vocab curate decisions.json` | Senses that match the GRE meanings are written to the curated shards. |
+| 4. Rebuild | `./vocab build --source-fallback` (or `./vocab build` for curated entries only) | The study database loads the curated shards and keeps progress. |
+| 5. Study | “Start my daily vocabulary review” or `./vocab study` | Curated words show dictionary senses. Words without curation keep their GRE glosses. |
 
 Where each kind of data lives:
 
-![Where data lives: raw lookups and curated senses in the private submodule, headwords and spelling decisions in the public repository, and GRE glosses, pronunciations, the quota ledger, and the study database on the study host](images/data-locations.svg)
+![Where data lives: raw lookups and curated senses in the private submodule, headwords and the spelling decisions the typo audit records in the public repository, and GRE glosses, pronunciations, the quota ledger, and the study database on the study host](images/data-flow.svg)
 
 - **Fetch** works through headwords alphabetically and skips archived lookups.
   It spends quota but never changes study. [Daily dictionary batches](#daily-dictionary-batches)
+- **Audit** follows every batch. The Collegiate fetch reports `typo_suspects`, and the
+  agent corrects typos only after Merriam-Webster confirms the spelling. Corrected
+  words then curate under the right spelling. Usually no quota is needed.
+  [Typo audit with the agent](#typo-audit-with-the-agent)
 - **Curate** uses archived responses and spends no quota. Ask the agent to
   “curate the next batch.” Curation is the slow step, so take it a batch at a time.
   [Curate meanings and relationships](#curate-meanings-and-relationships)
@@ -217,7 +225,7 @@ and `MW_THESAURUS_KEY` take precedence over the file. Run batches manually.
 ./vocab candidates --pending 20
 ```
 
-At 1,000 lookups per reference per day, a first pass over the 12,070 study
+At 1,000 lookups per reference per day, a first pass over the roughly 12,000 study
 headwords takes about 13 days, with both references fetched in parallel. Retries
 with `--query` count against the same quota.
 

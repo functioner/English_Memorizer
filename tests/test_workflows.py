@@ -101,7 +101,9 @@ class Workflows(unittest.TestCase):
 
             dataset.write_shard(custom, {"dictionary_key": "custom-test-key"})
             request.return_value.__enter__.return_value.read.return_value = "[]"
-            self.assertEqual(execute(args)["attempted"], 1)
+            report = execute(args)
+            self.assertEqual((report["attempted"], report["typo_suspects"]), (1, 1))
+            self.assertIn("headwords suspects", report["next_step"])
             self.assertIn("key=custom-test-key", request.call_args.args[0].full_url)
 
     def test_fetch_delay_rejects_nonfinite_values(self):
@@ -204,6 +206,12 @@ class Workflows(unittest.TestCase):
 
         checked = run("verify", "abtae", "--to", "abate")
         self.assertTrue(checked["verified"] and checked["suggested_by_dictionary"])
+        self.words["abate-ment"] = {**self.words["abate"], "sources": {"gre3000": [4]}}
+        dataset.write_shard(self.data / "words" / "a.json", self.words)
+        archive = mw.directory(self.data) / "responses" / "collegiate" / "a.json"
+        dataset.write_shard(archive, {**dataset.load(archive), "abate-ment": {
+            "query": "abate-ment", "body": [mw_entry("abatement", ["the act of abating"])]}})
+        self.assertTrue(run("verify", "abate-ment", "--to", "abatement")["verified"])
         self.assertFalse(headwords.read_rules(self.data))
         with self.assertRaisesRegex(ValueError, "Add --fetch"):
             run("verify", "abtae", "--to", "abait", "--apply", "correction", "--reason", "Test")
@@ -221,8 +229,8 @@ class Workflows(unittest.TestCase):
         rule = headwords.read_rules(self.data)["abtae"]
         self.assertEqual((rule["kind"], rule["target"]), ("variant", "abate"))
         self.assertIn("merriam-webster.com/dictionary/abate", rule["reason"])
-        self.assertEqual(applied["decision"]["study_headwords"], 2)
-        self.assertEqual(run("suspects")["count"], 0)
+        self.assertEqual(applied["decision"]["study_headwords"], 3)
+        self.assertEqual([s["word"] for s in run("suspects")["suspects"]], ["abate-ment"])
 
     def test_quota_and_resume_count_failed_requests(self):
         error = HTTPError("https://example.invalid", 429, "quota", {}, None)

@@ -84,14 +84,14 @@ class Diagram:
 
 def pipeline():
     d = Diagram(680, 610, "How Agentic Vocabulary Builder works",
-                "Seven GRE word lists provide GRE glosses and 12,070 headwords. Headwords are fetched from "
+                "Seven GRE word lists provide GRE glosses and about 12,000 headwords. Headwords are fetched from "
                 "Merriam-Webster and curated against the GRE meanings. GRE glosses, curated senses, and "
                 "pronunciations from Wiktionary and ipa-dict are built into the study database, which drives "
                 "chat study with FSRS. A wrong card feeds back into curation.")
     w = 200
     d.node(340, 40, w, "7 GRE word lists", "7 个 GRE 词表")
     d.node(120, 140, w, "GRE glosses", "词表原始释义")
-    d.node(340, 140, w, "12,070 headwords", "拼写审核后的词头")
+    d.node(340, 140, w, "~12,000 headwords", "拼写审核后的词头")
     d.node(340, 240, w, "Merriam-Webster entries", "韦氏词典原始数据")
     d.node(120, 240, w, "Wiktionary · ipa-dict", "音标与真人发音")
     d.node(340, 340, w, "Senses matched to GRE", "按 GRE 考点对齐的义项")
@@ -110,7 +110,7 @@ def pipeline():
     d.text((340, 520), "Study starts from the GRE glosses on day one.\n"
            "第一天就能用词表释义开始学，对齐后的韦氏义项随后替换进来。", anchor="middle")
     d.text((340, 570), "Rebuilding keeps every review · 重建数据库不会丢失学习进度", anchor="middle")
-    d.save("pipeline.svg")
+    d.save("how-it-works.svg")
 
 
 def study_loop():
@@ -140,8 +140,8 @@ def study_loop():
 def data_locations():
     d = Diagram(680, 590, "Where each kind of data lives",
                 "The Merriam-Webster API fills raw lookups in the private submodule, and curation writes curated "
-                "senses beside them. The public repository holds headwords, source references, and spelling "
-                "decisions. GRE glosses, pronunciations, the quota ledger, and the study database stay on the "
+                "senses beside them. The typo audit checks raw lookups and records spelling decisions in the "
+                "public repository, which holds headwords, source references, and those decisions. GRE glosses, pronunciations, the quota ledger, and the study database stay on the "
                 "study host. Build reads curated senses, the public word files, GRE glosses, and pronunciations "
                 "into the study database.")
     w = 250
@@ -151,6 +151,7 @@ def data_locations():
     d.node(500, 136, w, "responses/", "raw lookups 原始查询结果")
     d.edge([(500, 56), (500, 110)], "fetch", (508, 86))
     d.edge([(375, 136), (335, 136)], "curate", (355, 126), anchor="middle")
+    d.edge([(590, 162), (590, 250), (487, 250)], "audit 纠错", (598, 214))
     d.group(60, 196, 600, 92, "Public repo · 公开仓库")
     d.node(285, 250, 400, "words/ · headwords.json", "headwords, sources, spelling decisions 词头与拼写决定")
     d.group(60, 304, 600, 270, "Study host only · 仅学习主机")
@@ -162,7 +163,7 @@ def data_locations():
         d.line([(85, y), (30, y)])
     d.edge([(30, 136), (30, 486), (85, 486)], "build", (36, 430))
     d.edge([(500, 392), (300, 460)])
-    d.save("data-locations.svg")
+    d.save("data-flow.svg")
 
 
 def custom_list():

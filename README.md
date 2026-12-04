@@ -136,7 +136,7 @@ Agentic Vocabulary Builder 是一个 GRE 背单词智能体。在 Codex 或 Clau
 释义、音标和真人发音，并用记忆模型安排下一次复习。
 
 - **词表全**：合并再要你命3000、张红岩《GRE 词以类记》、佛脚词表、Magoosh、
-  Barron’s 等 7 个来源，共 12,070 个词头，每个词都保留原始出处。
+  Barron’s 等 7 个来源，共约 12,000 个词头，每个词都保留原始出处。
 - **权威释义**：通过韦氏词典（Merriam-Webster）官方 API 获取《韦氏大学词典》和
   《韦氏同义词词典》的义项、例句和同反义词，再按 GRE 考点逐条对齐，只保留真正要考的
   意思。对齐完成之前先用词表自带的中英文释义，第一天就能开始学，学习进度不受影响。
@@ -197,15 +197,15 @@ Agentic Vocabulary Builder 是一个 GRE 背单词智能体。在 Codex 或 Clau
 
 ## Overview
 
-A local GRE vocabulary dataset and spaced-repetition tool. The checked-in dataset preserves **12,075 source headwords** from GRE-CN, the Xatta-Trone collection, and two Barron’s lists. Reviewed spelling decisions give **12,070 study headwords** while keeping the original source references. The tool needs only Python 3.9 or newer and its standard library, so it runs unchanged on Ubuntu and macOS.
+A local GRE vocabulary dataset and spaced-repetition tool. The checked-in dataset preserves **12,075 source headwords** from GRE-CN, the Xatta-Trone collection, and two Barron’s lists. Reviewed spelling decisions and the agent's typo audit leave about **12,000 study headwords** while keeping the original source references. The tool needs only Python 3.9 or newer and its standard library, so it runs unchanged on Ubuntu and macOS.
 
 ## How it works · 工作原理
 
-![How it works: seven GRE word lists provide GRE glosses and 12,070 headwords; headwords are fetched from Merriam-Webster and curated against the GRE meanings; glosses, curated senses, and pronunciations are built into the study database, which drives chat study with FSRS](docs/images/pipeline.svg)
+![How it works: seven GRE word lists provide GRE glosses and about 12,000 headwords; headwords are fetched from Merriam-Webster and curated against the GRE meanings; glosses, curated senses, and pronunciations are built into the study database, which drives chat study with FSRS](docs/images/how-it-works.svg)
 
 Study starts from the GRE glosses on day one. Each curation batch replaces those
 glosses with matched dictionary senses, and rebuilding keeps every review.
-[Fetch → curate → rebuild → study](docs/dataset.md#from-dictionary-fetch-to-study)
+[Fetch → audit → curate → rebuild → study](docs/dataset.md#from-dictionary-fetch-to-study)
 
 ## Start studying with Codex or Claude Code
 
@@ -278,7 +278,7 @@ Ask the agent to **“Review questionable headwords before enrichment”** to ch
 
 `data/English/words/` contains 26 UTF-8 JSON files with normalized headwords as object keys. Each word occupies one line, so edits and Git diffs stay localized. `data/English/sources.json` records the source revision, counts and checksums. The [data guide](docs/dataset.md) covers source repairs, provider permissions, daily collection, and sense-by-sense curation. Run `./vocab audit` to see which meanings, thesaurus links, or pronunciation records still need attention.
 
-Dictionary data reaches study in four steps: **fetch → curate → rebuild → study**. Fetching saves raw Merriam-Webster responses. Curation matches their senses to the GRE meanings. Rebuilding the same database loads the curated entries and keeps your reviews, so you can study while enrichment continues. [From dictionary fetch to study](docs/dataset.md#from-dictionary-fetch-to-study)
+Dictionary data reaches study in five steps: **fetch → audit → curate → rebuild → study**. Fetching saves raw Merriam-Webster responses. The agent's typo audit corrects misspelled headwords once Merriam-Webster confirms the spelling. Curation matches their senses to the GRE meanings. Rebuilding the same database loads the curated entries and keeps your reviews, so you can study while enrichment continues. [From dictionary fetch to study](docs/dataset.md#from-dictionary-fetch-to-study)
 
 The SQLite database, GRE glosses, and pronunciation records stay local. The pronunciation importer uses Wiktionary, Wikimedia Commons audio links, and `ipa-dict`. Merriam-Webster supplies curated meanings and thesaurus entries. [Pronunciation setup](docs/dataset.md#british-and-american-pronunciation)
 

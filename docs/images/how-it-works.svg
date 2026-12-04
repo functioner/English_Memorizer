@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 610" width="680" height="610" role="img" aria-labelledby="t d">
 <title id="t">How Agentic Vocabulary Builder works</title>
-<desc id="d">Seven GRE word lists provide GRE glosses and 12,070 headwords. Headwords are fetched from Merriam-Webster and curated against the GRE meanings. GRE glosses, curated senses, and pronunciations from Wiktionary and ipa-dict are built into the study database, which drives chat study with FSRS. A wrong card feeds back into curation.</desc>
+<desc id="d">Seven GRE word lists provide GRE glosses and about 12,000 headwords. Headwords are fetched from Merriam-Webster and curated against the GRE meanings. GRE glosses, curated senses, and pronunciations from Wiktionary and ipa-dict are built into the study database, which drives chat study with FSRS. A wrong card feeds back into curation.</desc>
 <style>
   .bg { fill: #ffffff; }
   .box { fill: #f4f7fb; stroke: #257de0; stroke-width: 1.5; }
@@ -32,7 +32,7 @@
 <text class="en" x="120" y="136" text-anchor="middle">GRE glosses</text>
 <text class="zh" x="120" y="154" text-anchor="middle">词表原始释义</text>
 <rect class="box" x="240.0" y="114.0" width="200" height="52" rx="8"/>
-<text class="en" x="340" y="136" text-anchor="middle">12,070 headwords</text>
+<text class="en" x="340" y="136" text-anchor="middle">~12,000 headwords</text>
 <text class="zh" x="340" y="154" text-anchor="middle">拼写审核后的词头</text>
 <rect class="box" x="240.0" y="214.0" width="200" height="52" rx="8"/>
 <text class="en" x="340" y="236" text-anchor="middle">Merriam-Webster entries</text>

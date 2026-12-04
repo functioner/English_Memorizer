@@ -184,9 +184,15 @@ def enrichment(args):
                 providers.load_mw_archive(db, args.data, args.provider,
                                           selected if args.word or args.form else None)
                 try:
-                    return providers.fetch(db, args.provider, selected, args.limit, daily,
-                                           args.query, args.refresh or args.query is not None, args.delay,
-                                           data=args.data)
+                    report = providers.fetch(db, args.provider, selected, args.limit, daily,
+                                             args.query, args.refresh or args.query is not None, args.delay,
+                                             data=args.data)
+                    if args.provider == "collegiate":
+                        report["typo_suspects"] = typos.suspects(db, args.data)["count"]
+                        if report["typo_suspects"]:
+                            report["next_step"] = ("Audit typos before curating: ./vocab headwords suspects "
+                                                   "(docs/dataset.md#typo-audit-with-the-agent)")
+                    return report
                 finally:
                     providers.backup_mw(db, args.data)
             return providers.fetch(db, args.provider, selected, args.limit, daily,

@@ -57,10 +57,13 @@ def verify(db, data, word, target, fetch=False, delay=0.0):
     _, original = providers.response_for(db, "collegiate", word)
     suggested = any(isinstance(item, str) and key(item) == target for item in original or [])
     senses = providers.mw_candidates(body, lookup) if body is not None else {}
+    if not senses and original:
+        # The headword's own lookup often returns the target entry, e.g. counterclaim for counter-claim.
+        senses = providers.mw_candidates(original, target)
     return {
         "word": word,
         "target": target,
-        "cached": body is not None,
+        "cached": body is not None or bool(senses),
         "fetched": fetched,
         "suggested_by_dictionary": suggested,
         "senses": [{"id": ident, "part": sense.get("part_of_speech"), "definition": sense.get("definition")}

@@ -155,8 +155,9 @@ personal list to this repository.
 ## Curate the dataset
 
 When the learner asks the agent to review headwords, run `headwords scan` or
-`headwords scan WORD` yourself. After enrichment batches, inspect cached misses with
-`headwords scan --cached`. Treat spelling
+`headwords scan WORD` yourself. After every enrichment batch, run the typo audit below
+before reporting the batch as done and before curating; the Collegiate `fetch` output
+reports `typo_suspects`. Treat spelling
 similarity and provider suggestions as leads. Compare the original glosses, part of
 speech, and a dictionary entry before recording a correction, variant, exclusion,
 or decision to keep both words. Leave ambiguous entries unresolved. Use the
@@ -164,16 +165,17 @@ canonical headword for fetch and curation and preserve every applicable source r
 If decisions change, rebuild the same study database with its usual fallback option
 before resuming study.
 
-When the learner asks to check or fix typos (“Check this batch for typos,”
-“检查这批词的拼写错误”), act as the language model in the
+After each enrichment batch, or when the learner asks to check or fix typos (“Check
+this batch for typos,” “检查这批词的拼写错误”), act as the language model in the
 [typo audit](docs/dataset.md#typo-audit-with-the-agent). Run `headwords suspects`,
 judge each word from its GRE glosses, the dictionary suggestions and entries, and the
 nearby GRE headwords, and propose a spelling only for a clear typo or variant. Run
 `headwords verify WORD --to SPELLING` (add `--fetch` if it isn't cached) and compare
 its senses and part of speech with the GRE glosses. Record the decision with
 `--apply correction` or `--apply variant` and a reason that names the matching
-meaning. Use `variant` when the spelling is already a GRE headword with the same
-meaning. Apply corrections without asking one by one when the evidence agrees, and
+meaning. Use `correction` for a misspelling, even when the right spelling is already a
+GRE headword, and `variant` only for a valid alternate spelling such as a British form.
+Apply corrections without asking one by one when the evidence agrees, and
 leave rare words, derived forms, and unclear cases unchanged. Report the corrections
 and the words left for the learner.
 
