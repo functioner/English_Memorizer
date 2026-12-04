@@ -128,6 +128,16 @@
     "reason": "British spelling; the gloss 举止 matches demeanor 'behavior toward others'. Verified: https://www.merriam-webster.com/dictionary/demeanor",
     "target": "demeanor"
   },
+  "diehard": {
+    "kind": "variant",
+    "reason": "GRE gloss 顽固的 / 顽固的人 matches MW die-hard (adjective: strongly resisting change; also noun); diehard is the closed spelling of the same word. Verified: https://www.merriam-webster.com/dictionary/die-hard",
+    "target": "die-hard"
+  },
+  "doggeral": {
+    "kind": "correction",
+    "reason": "GRE gloss 拙劣的诗，打油诗 matches MW doggerel (noun: doggerel verse); doggeral is a misspelling MW itself suggests. Verified: https://www.merriam-webster.com/dictionary/doggerel",
+    "target": "doggerel"
+  },
   "draft": {
     "kind": "keep",
     "reason": "The source rows cover a preliminary document, drafting, and a bank draft. Keep these senses distinct from the airflow and quantity glosses under draught."
@@ -135,6 +145,16 @@
   "draught": {
     "kind": "keep",
     "reason": "The source row covers airflow and a measure or quantity. Keep this card separate from the document and financial senses of draft."
+  },
+  "dysentry": {
+    "kind": "correction",
+    "reason": "GRE gloss 痢疾 matches MW dysentery (noun: a disease characterized by severe diarrhea); dysentry drops a letter. Verified: https://www.merriam-webster.com/dictionary/dysentery",
+    "target": "dysentery"
+  },
+  "electrorate": {
+    "kind": "correction",
+    "reason": "GRE gloss 全体选民 matches MW electorate (noun: a body of people entitled to vote); electrorate has a stray r. Verified: https://www.merriam-webster.com/dictionary/electorate",
+    "target": "electorate"
   },
   "gloss-over": {
     "kind": "correction",
