@@ -1,13 +1,123 @@
 {
+  "abstemioius": {
+    "kind": "correction",
+    "reason": "Misspelling of abstemious; Merriam-Webster suggests it and the other GRE rows teach the same word. Verified: https://www.merriam-webster.com/dictionary/abstemious",
+    "target": "abstemious"
+  },
+  "accure": {
+    "kind": "correction",
+    "reason": "Misspelling of accrue; the GRE gloss (增加, 利息的滋生) matches 'to accumulate or be added periodically'. Verified: https://www.merriam-webster.com/dictionary/accrue",
+    "target": "accrue"
+  },
   "adlib": {
     "kind": "correction",
     "reason": "The GRE gloss describes the verb for speaking or performing spontaneously. Standard spelling: https://www.merriam-webster.com/dictionary/ad-lib",
     "target": "ad-lib"
   },
+  "annoint": {
+    "kind": "correction",
+    "reason": "Misspelling of anoint; the GRE gloss 涂油 matches 'to smear or rub with oil'. Verified: https://www.merriam-webster.com/dictionary/anoint",
+    "target": "anoint"
+  },
+  "aquduct": {
+    "kind": "correction",
+    "reason": "Misspelling of aqueduct; the GRE gloss 高架渠 matches 'a conduit for water'. Verified: https://www.merriam-webster.com/dictionary/aqueduct",
+    "target": "aqueduct"
+  },
+  "attorney-general": {
+    "kind": "correction",
+    "reason": "Merriam-Webster spells the title attorney general without a hyphen. Verified: https://www.merriam-webster.com/dictionary/attorney%20general",
+    "target": "attorney general"
+  },
+  "avantgarde": {
+    "kind": "correction",
+    "reason": "Missing hyphen; the GRE gloss about experimental artists matches the avant-garde noun. Verified: https://www.merriam-webster.com/dictionary/avant-garde",
+    "target": "avant-garde"
+  },
+  "behove": {
+    "kind": "variant",
+    "reason": "British spelling; the gloss 'be incumbent upon' matches behoove 'to be necessary, proper'. Verified: https://www.merriam-webster.com/dictionary/behoove",
+    "target": "behoove"
+  },
+  "by-law": {
+    "kind": "variant",
+    "reason": "By-law is a valid alternate spelling of bylaw, 'a rule adopted by an organization'. Verified: https://www.merriam-webster.com/dictionary/bylaw",
+    "target": "bylaw"
+  },
+  "calore": {
+    "kind": "correction",
+    "reason": "Misspelling of calorie; the GRE gloss 卡路里 matches the unit of heat. Verified: https://www.merriam-webster.com/dictionary/calorie",
+    "target": "calorie"
+  },
+  "cat-o-nine-tails": {
+    "kind": "correction",
+    "reason": "Missing apostrophe; Merriam-Webster spells the whip cat-o'-nine-tails. Verified: https://www.merriam-webster.com/dictionary/cat-o'-nine-tails",
+    "target": "cat-o'-nine-tails"
+  },
+  "chekered": {
+    "kind": "correction",
+    "reason": "Misspelling of checkered; the gloss 'marked by changes in fortune' matches 'marked by alternation or contrast of fortune'. Verified: https://www.merriam-webster.com/dictionary/checkered",
+    "target": "checkered"
+  },
+  "chequered": {
+    "kind": "variant",
+    "reason": "British spelling; the gloss 'marked by great changes in fortune' matches checkered. Verified: https://www.merriam-webster.com/dictionary/checkered",
+    "target": "checkered"
+  },
+  "chokehold": {
+    "kind": "variant",
+    "reason": "Closed spelling of choke hold; the gloss 压制 matches 'absolute dominance or control'. Verified: https://www.merriam-webster.com/dictionary/choke%20hold",
+    "target": "choke hold"
+  },
+  "cleff": {
+    "kind": "correction",
+    "reason": "Misspelling; the gloss 'split' matches the noun cleft 'a space made by splitting', not clef. Verified: https://www.merriam-webster.com/dictionary/cleft",
+    "target": "cleft"
+  },
   "cliche": {
     "kind": "variant",
     "reason": "Both source glosses cover the familiar expression or its adjectival use. Merriam-Webster lists the unaccented spelling: https://www.merriam-webster.com/dictionary/cliche",
     "target": "cliché"
+  },
+  "conflagaration": {
+    "kind": "correction",
+    "reason": "Misspelling of conflagration; Merriam-Webster suggests it and the other GRE rows teach the same word. Verified: https://www.merriam-webster.com/dictionary/conflagration",
+    "target": "conflagration"
+  },
+  "counter-claim": {
+    "kind": "correction",
+    "reason": "Merriam-Webster spells counterclaim closed, 'an opposing claim'. Verified: https://www.merriam-webster.com/dictionary/counterclaim",
+    "target": "counterclaim"
+  },
+  "counting-house": {
+    "kind": "correction",
+    "reason": "Merriam-Webster spells countinghouse closed, an office for keeping books. Verified: https://www.merriam-webster.com/dictionary/countinghouse",
+    "target": "countinghouse"
+  },
+  "cul de sac": {
+    "kind": "correction",
+    "reason": "Merriam-Webster hyphenates cul-de-sac, a street closed at one end. Verified: https://www.merriam-webster.com/dictionary/cul-de-sac",
+    "target": "cul-de-sac"
+  },
+  "dead-heat": {
+    "kind": "correction",
+    "reason": "Merriam-Webster spells the noun dead heat open, 'a tie with no single winner'. Verified: https://www.merriam-webster.com/dictionary/dead%20heat",
+    "target": "dead heat"
+  },
+  "deaths-head": {
+    "kind": "correction",
+    "reason": "Missing apostrophe; Merriam-Webster spells death's-head, a depiction of a human skull. Verified: https://www.merriam-webster.com/dictionary/death's-head",
+    "target": "death's-head"
+  },
+  "decourous": {
+    "kind": "correction",
+    "reason": "Misspelling of decorous; Merriam-Webster suggests it and the other GRE rows teach the same word. Verified: https://www.merriam-webster.com/dictionary/decorous",
+    "target": "decorous"
+  },
+  "demeanour": {
+    "kind": "variant",
+    "reason": "British spelling; the gloss 举止 matches demeanor 'behavior toward others'. Verified: https://www.merriam-webster.com/dictionary/demeanor",
+    "target": "demeanor"
   },
   "draft": {
     "kind": "keep",
